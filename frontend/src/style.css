@@ -140,6 +140,6 @@ dialog::backdrop,.dimmer{background:#10112175;backdrop-filter:blur(3px)}
 .count{background:#494061;color:#efeaff;margin-left:auto;padding:2px 6px;font-size:11px;border-radius:5px}
 .notify{position:relative;margin-right:6px}
 .notify i{width:8px;height:8px;position:absolute;right:5px;top:4px;background:var(--primary);border:1px solid white;border-radius:50%}
-.tools .picker:nth-child(3) select{width:131px}
+.tools .picker:nth-child(3) select{width:150px}
 @media(max-width:900px){.tools{flex-wrap:wrap}.search{flex:1;min-width:140px}}
-@media(max-width:690px){.tools .search{min-width:100%}.tools .picker:nth-child(3) select{width:112px}.tools{gap:5px}.switch button{width:27px}}
+@media(max-width:690px){.tools .search{min-width:100%}.tools .picker:nth-child(3) select{width:122px}.tools{gap:5px}.switch button{width:27px}}

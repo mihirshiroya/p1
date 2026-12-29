@@ -31,7 +31,7 @@ export default function OverviewArt(){
       <use href="#plate" y="39" opacity=".38"/>
       <use href="#plate" y="20" opacity=".77"/>
       <use href="#plate"/>
-      <path stroke="white" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" d="M-26-4h-13v12h18M21-8h18V4H26M-4-15l8 30" transform="matrix(.97 -.51 .97 .51 0 0)"/>
+      <path stroke="white" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" d="M-14-10 -28 0 -14 10M14-10 28 0 14 10M6-14 -6 14" transform="matrix(.97 -.51 .97 .51 0 0)"/>
     </g>
   </svg>
 }

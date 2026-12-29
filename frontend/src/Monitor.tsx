@@ -99,7 +99,15 @@ function Monitor({run:r}:{run:Run}){
     </div>
     <div className="columns">
       <section className="card pad"><h2>Task board</h2>{tasks?.length?tasks.map(t=><div key={t.id} className="member row"><code>{t.id}</code>{t.title}<small>{r.evidence?.passed?'Verified':r.evidence?'Check report':r.status==='BUILDING'?'In build':'Planned'}</small></div>):<p>Tasks appear when the Architect prepares the design.</p>}</section>
-      <section className="card pad"><h2>Brief</h2><p>{r.brief}</p></section>
+      <section className="card pad">
+        <div className="row between"><h2>Project budget</h2><strong>{money(r.projectSpentCents)} / {money(r.budgetCents)}</strong></div>
+        <progress value={r.projectSpentCents} max={r.budgetCents} aria-label="Budget used"/>
+        {r.projectSpentCents>=r.budgetCents*.8&&<p role="alert">Less than 21% of the budget remains.</p>}
+        <p>This run · {money(r.spentCents)}</p>
+        {r.costs.map((cost,i)=><div className="row member" key={i}>{cost.agent}<small>{cost.model}</small>{money(cost.cents)}</div>)}
+        {r.costs.some(c=>c.model.startsWith('local-template'))&&<p>Local planning costs are simulated.</p>}
+      </section>
+      <details className="card pad both"><summary>Run brief</summary><p>{r.brief}</p></details>
     </div>
     <section className="log"><div className="row"><Terminal size={17}/>Activity log</div>{r.events.slice().reverse().map(e=><p key={e.id}>
       <time>{new Date(e.at).toLocaleTimeString()}</time> <b>{e.agent}</b> {e.message}</p>)}</section>
