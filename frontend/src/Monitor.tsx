@@ -1,3 +1,4 @@
+import Design from './reviews/Design'
 import Requirements from './reviews/Requirements'
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -56,6 +57,7 @@ export function ProjectView({p,runs,section,refresh}:{p:Project,runs:Run[],secti
   const tabs=[
     ['monitor','Run monitor',Activity],
     ['requirements','Requirements',FileCheck2],
+    ['design','Design',Network],
     ['settings','Settings',Settings2]
   ] as const
   const controls=canEdit(p)&&!p.archived
@@ -80,7 +82,7 @@ export function ProjectView({p,runs,section,refresh}:{p:Project,runs:Run[],secti
       <hr/><h3>{p.archived?'This project is archived':'Ready for planning'}</h3>
       <p>Starting a run sends this brief to the Product agent. You review the requirements and design before building. The local generator supports a task board with editor and viewer roles.</p>
       <Link className="btn" to={link('settings')}>Edit project</Link>
-    </section>:section==='requirements'?<Requirements key={run.id} run={run} refresh={refresh} />:<Monitor run={run}/>}
+    </section>:section==='requirements'?<Requirements key={run.id} run={run} refresh={refresh} />:section==='design'?<Design key={run.id} run={run} refresh={refresh} />:<Monitor run={run}/>}
   </>
 }
 
