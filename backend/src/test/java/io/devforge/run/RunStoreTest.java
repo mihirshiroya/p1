@@ -52,6 +52,9 @@ class RunStoreTest {
         var dead=store.claim(id,agents);
         db.update("update runs set claimed_until=1 where id=?",id);
         var live=store.claim(id,agents);
+        store.progress(dead,"Obsolete");
+        store.progress(live,"Live progress");
+        assertThat(store.events(id,0)).extracting(RunStore.Event::message).contains("Live progress");
         store.finish(dead,new Activity.Next("Product","FAILED","Obsolete"));
         store.finish(live,new Activity.Next("Product","SPEC_REVIEW","Ready"));
         assertThat(store.view(id)).containsEntry("status","SPEC_REVIEW");

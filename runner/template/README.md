@@ -1,8 +1,13 @@
 # Generated project board
 
 The DevForge starter supplies a Spring Boot API, a React board and the approved scope in project.json.
-It implements card creation, movement, persistence and editor/viewer access. The acceptance suite checks
-these behaviors and the rendering of each approved criterion. Additional domain behavior requires implementation.
+All starters support card creation, movement, persistence and editor/viewer access. The expense tracker
+also stores integer cents and totals all expenses. The inventory tracker stores whole units and highlights
+items with five or fewer remaining. An editor can adjust these values while the card is in any column.
+Use GET /summary to retrieve totalCents, stock and lowStockCount, calculated across every card.
+
+The acceptance suite checks these behaviors and the rendering of each approved criterion.
+Additional domain behavior requires implementation.
 
 ## Local setup
 

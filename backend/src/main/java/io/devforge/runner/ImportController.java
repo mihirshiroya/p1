@@ -75,10 +75,16 @@ public class ImportController {
         check(files.containsKey("criteria.json") &&
             JSON.readTree(files.remove("criteria.json")).equals(JSON.valueToTree(source.stories())),
             "Protected criteria and project scope differ.");
+        check(files.containsKey("acceptance.json") && source.fields()!=null &&
+            Objects.equals(source.fields().getOrDefault("kind","board"),
+                JSON.readTree(files.remove("acceptance.json")).path("kind").asString("")),
+            "Protected starter selection differs from project settings.");
         check(HANDOVER.containsAll(files.keySet()),"Unexpected files in export.");
-        check(source.fields()!=null && Set.of("heading","subtitle","itemLabel","sampleCard","accent","descriptionLabel")
+        check(source.fields()!=null && Set.of("heading","subtitle","itemLabel","sampleCard","accent","descriptionLabel","kind")
             .containsAll(source.fields().keySet()) &&
             source.fields().values().stream().allMatch(v->v!=null && v.length()<=300),"Unsupported board settings.");
+        check(Set.of("board","expense","inventory").contains(source.fields().getOrDefault("kind","board")),
+            "Unsupported template.");
         return source;
     }
 
@@ -98,7 +104,7 @@ public class ImportController {
         access.require(project,"OWNER","MAINTAINER");
         access.audit(project,Boolean.TRUE.equals(result.get("passed"))?"IMPORT_VERIFIED":"IMPORT_FAILED",
                 result.get("commit").toString());
-        return Map.of("name",src.name(),"stories",stories,"commit",result.get("commit"),
+        return Map.of("name",src.name(),"kind",src.fields().getOrDefault("kind","board"),"stories",stories,"commit",result.get("commit"),
             "checks",result.get("checks"),"passed",result.get("passed"),"reason",result.get("reason"));
     }
 }

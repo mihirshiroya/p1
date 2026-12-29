@@ -21,6 +21,7 @@ public final class Checkpoint {
     public List<Decision> decisions = new ArrayList<>();
     public List<Charge> costs = new ArrayList<>();
     public Map<String,Object> evidence;
+    public String template;
     public int repairs;
     public int modelRetries;
     public String resumeStatus;

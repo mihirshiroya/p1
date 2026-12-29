@@ -15,7 +15,7 @@ from parallel import assemble
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".devforge"
 SECRET = re.compile(
-    r"-----BEGIN [\w ]*PRIVATE KEY-----|(?:sk-|gh[pousr]_|github_pat_)[\w-]{16,}|"
+    r"-----BEGIN [\w ]*PRIVATE KEY-----|(?:dfp_|sk-|gh[pousr]_|github_pat_)[\w-]{16,}|"
     r"AKIA[A-Z0-9]{16}|(?:Bearer\s+|(?:api[_-]?key|token|password|secret)\s*[:=]\s*)[\w./+_-]{8,}",
     re.I,
 )
@@ -57,11 +57,13 @@ def commit(src, message):
 
 def fields(job):
     limits = dict(heading=120, subtitle=300, itemLabel=40, sampleCard=200,
-                  descriptionLabel=60, accent=7)
+                  descriptionLabel=60, accent=7, kind=12)
     result = {}
     for key, value in (job.get("fields") or {}).items():
         if key not in limits or not isinstance(value, str):
             raise ValueError("Unknown template field")
+        if key == "kind" and value not in ("board","expense","inventory"):
+            raise ValueError("Unsupported starter")
         value = value.strip()[:limits[key]]
         if key == "accent" and not re.fullmatch("#[a-fA-F0-9]{6}", value):
             continue
@@ -90,8 +92,11 @@ def generate(job, path):
             src = Path(temp) / "src"
             shutil.copytree(previous/"src",src)
             before = json.loads(git(src, "show", info["commit"] + ":project.json"))
-            if before.get("fields") == project["fields"]:
-                project["fields"] = {}
+            original = before.get("fields",{})
+            if original.get("kind") != project["fields"].get("kind"):
+                raise ValueError("A repair cannot change the approved starter")
+            if original == project["fields"]:
+                project["fields"] = {k:v for k,v in original.items() if k == "kind"}
             (src / "project.json").write_text(json.dumps(project,indent=2))
             if git(src,"diff","--","project.json"):
                 info["commit"] = commit(src,"Regenerate presentation fields after verification failure")
@@ -106,12 +111,13 @@ def generate(job, path):
             base = commit(src, "Initialize Spring Boot and React starter")
             shutil.copytree(ROOT / "qa", src, dirs_exist_ok=True)
             (src / "criteria.json").write_text(json.dumps(json.loads(scope)["stories"], indent=2))
+            (src / "acceptance.json").write_text(json.dumps({"kind":project["fields"].get("kind","board")}))
             qa = commit(src, "Lock approved criteria, JUnit and browser tests")
 
             assemble(ROOT / "developer",src)
             (src / "project.json").write_text(json.dumps(project,indent=2))
             head = commit(src, "Implement the reviewed project board")
-            if git(src, "diff", qa, head, "--", "src/test", "browser.cjs", "criteria.json",
+            if git(src, "diff", qa, head, "--", "src/test", "browser.cjs", "criteria.json", "acceptance.json",
                    "pom.xml", "package.json", "package-lock.json"):
                 raise ValueError("Acceptance or build files were modified")
             git(src, "bundle", "create", "../branch.bundle", "HEAD", branch)

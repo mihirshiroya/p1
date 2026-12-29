@@ -3,3 +3,5 @@ create table if not exists cards (
   title varchar(200) not null, status varchar(20) not null
 );
 alter table cards add column if not exists description varchar(1000);
+alter table cards add column if not exists amount_cents integer not null default 0;
+alter table cards add column if not exists stock integer not null default 0;

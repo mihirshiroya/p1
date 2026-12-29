@@ -23,11 +23,21 @@ def reports(job, checks, output):
         test("BoardTest", "integration", "Editor updates persist and viewer writes are denied."),
         test("Browser journey", "browser", "Create a card, move, reload and reject a viewer update."),
     ]
+    kind = job.get("fields", {}).get("kind", "board")
+    if kind == "expense":
+        tests.append(test("Expense totals", "browser", "Change cents, move and reload. Check the card and total."))
+    if kind == "inventory":
+        tests.append(test("Inventory levels", "browser", "Lower stock to five, reload and verify the low-stock count."))
     for story in job["stories"]:
         item = test("Scope · " + story["id"], "browser",
                     "Checks the approved title and criteria render on the project board.")
         tests.append(dict(item, storyId=story["id"]))
     return tests
+
+
+def progress(marker):
+    # The parent accepts only predefined lifecycle markers, never raw output.
+    print("progress:" + marker, file=sys.stderr, flush=True)
 
 
 def build(job, path):
@@ -49,12 +59,15 @@ def build(job, path):
     src = source/"src"
     head = info["commit"]
     archive = git(src,"archive",head)
+    progress("checkout")
     checks, findings = scan(archive)
     logs = ["Initialized " + info["branch"] + " at " + info["base"][:10],
             "Protected acceptance tests at " + info["qa"][:10],
             "Testing clean checkout " + head[:10]]
     if all(checks.values()):
+        progress("sandbox")
         result, digest, output = run(archive,head)
+        progress("reports")
         checks.update(result)
         logs += ["gVisor · offline Spring Boot / React build"] + [
             line[:300] for line in output.splitlines()
@@ -68,11 +81,12 @@ def build(job, path):
         digest, output, reason = "", "", "Source policy blocked execution. See findings."
     (path/"build.log").write_text(SECRET.sub("[REDACTED]",output)[-256000:])
     atomic_json(path/"sbom.json",sbom(src,head,output))
-    tests = reports(job, checks, output)
+    tests = [dict(test,commit=head) for test in reports(job, checks, output)]
     checks["reports"] = bool(tests and "[INFO] Tests run: 2," in output and "BOOT-INF/lib/" in output)
     checks["signed"] = False
     if digest and checks["reports"]:
         try:
+            progress("sign")
             sign(path, dict(run=job["run"],project=job["project"],commit=head,digest=digest))
             checks["signed"] = True
             logs.append("Signed local image " + digest[:19] + " · Ed25519")
@@ -118,6 +132,7 @@ def main(action, job):
         if action == "build":
             result = build(job,path)
         elif action == "stage":
+            progress("health")
             result = stage(job,path)
         else:
             raise ValueError("Unknown command")

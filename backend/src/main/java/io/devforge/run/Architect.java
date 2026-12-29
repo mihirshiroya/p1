@@ -8,6 +8,7 @@ import static io.devforge.run.Checkpoint.*;
 @Component
 final class Architect extends PlanningAgent {
     record Plan(String openapi,String schema,List<Task> tasks) {}
+    record Graph(List<Task> tasks) {}
     Architect(ModelGateway gateway) { super(gateway); }
     public String name() { return "Architect"; }
 
@@ -15,16 +16,18 @@ final class Architect extends PlanningAgent {
         var data=job.data();
         var spec=data.specs.getLast();
         var feedback=data.decisions.getLast().comment();
-        var plan=gateway.generate(job,"""
-                Design a Spring Boot, PostgreSQL, React application using these approved stories.
-                Return OpenAPI 3.1 YAML (include paths and link to story IDs), an additive SQL schema,
-                and an acyclic graph of up to 40 implementation tasks. Give every story at least one task.
-                Tasks must have unique IDs T-1, T-2, etc. dependsOn must contain only task IDs.
-                Keep the fixed board contract and cards table from the template. The developer can
-                customize the heading, subtitle, item label, description label, accent, and sample card.
-                """,Map.of("spec",spec,"feedback",feedback,
-                        "template",offline(spec.stories(),""),"previous",data.designs.isEmpty()?List.of():List.of(data.designs.getLast())),
-                Plan.class,()->offline(spec.stories(),feedback));
+        var template=Template.current(data);
+        var fixed=offline(template,spec.stories(),feedback);
+        var graph=gateway.generate(job,"""
+                Design an acyclic graph of up to 40 implementation tasks for the approved stories.
+                Give every story at least one task. Tasks must have unique IDs T-1, T-2, etc.
+                dependsOn must contain only task IDs. Respect the fixed API and SQL schema.
+                The developer may customize headings, item labels and accent color.
+                """,Map.of("spec",spec,"feedback",feedback,"template",fixed,
+                        "previous",data.designs.isEmpty()?List.of():List.of(data.designs.getLast())),
+                Graph.class,()->new Graph(fixed.tasks));
+        // Human approval must bind to the actual contract implemented by the selected template.
+        var plan=new Plan(fixed.openapi,fixed.schema,graph.tasks());
         validate(plan,spec.stories());
         var doc=new Design(RunStore.uid(),data.designs.size()+1,gateway.hash(spec.hash(),plan),RunStore.now(),
                 plan.openapi,plan.schema,plan.tasks);
@@ -58,13 +61,34 @@ final class Architect extends PlanningAgent {
     }
 
     static Plan offline(List<Story> stories,String feedback) {
+        return offline(Template.BOARD,stories,feedback);
+    }
+
+    static Plan offline(Template template,List<Story> stories,String feedback) {
         var first=stories.getFirst().id();
         var tasks=new ArrayList<Task>();
-        tasks.add(new Task("T-1","Define card storage and request validation",first,List.of()));
-        tasks.add(new Task("T-2","Implement card endpoints and editor access",first,List.of("T-1")));
-        tasks.add(new Task("T-3","Render the board and status columns",first,List.of("T-1")));
+        String storage=switch(template) {
+            case BOARD -> "Define card storage and request validation";
+            case EXPENSE -> "Store amounts as whole cents and categories as descriptions";
+            case INVENTORY -> "Store unit counts and item locations. Reject negative stock.";
+        };
+        String display=switch(template) {
+            case BOARD -> "Render the board and status columns";
+            case EXPENSE -> "Render the expense form with category and amount fields";
+            case INVENTORY -> "Render the stock form with location and quantity fields";
+        };
+        tasks.add(new Task("T-1",storage,first,List.of()));
+        tasks.add(new Task("T-2","Implement "+template.item+" writes with editor authorization",first,List.of("T-1")));
+        tasks.add(new Task("T-3",display,first,List.of("T-1")));
+        if (template!=Template.BOARD) {
+            String summary=template==Template.EXPENSE ? "Calculate total spending using integer cents"
+                    : "Calculate total units and count stock items at or below five units";
+            tasks.add(new Task("T-4",summary,stories.getLast().id(),List.of("T-1")));
+        }
         for (var story:stories) {
-            tasks.add(new Task("T-"+(tasks.size()+1),story.title(),story.id(),List.of("T-2","T-3")));
+            var prerequisites=template!=Template.BOARD && story==stories.getLast()
+                    ? List.of("T-2","T-3","T-4") : List.of("T-2","T-3");
+            tasks.add(new Task("T-"+(tasks.size()+1),story.title(),story.id(),prerequisites));
         }
         if (!feedback.isBlank()) tasks.add(new Task("T-"+(tasks.size()+1),
                 "Review change request — "+ModelGateway.redact(feedback.substring(0,Math.min(feedback.length(),400))),
@@ -72,18 +96,43 @@ final class Architect extends PlanningAgent {
         var links=stories.stream().map(Story::id).collect(Collectors.joining(", "));
         return new Plan("""
             openapi: 3.1.0
-            info: {title: Project board, version: 1.0.0}
+            info: {title: %s, version: 1.1.0}
             x-stories: [%s]
             paths:
+              /summary:
+                get:
+                  responses:
+                    '200':
+                      description: Totals across all cards
+                      content:
+                        application/json:
+                          schema:
+                            type: object
+                            properties:
+                              totalCents: {type: integer, format: int64}
+                              stock: {type: integer, format: int64}
+                              lowStockCount: {type: integer, description: Count of cards with stock at or below five}
               /cards:
                 get:
                   responses:
-                    '200': {description: All cards}
+                    '200':
+                      description: All cards in creation order
+                      content:
+                        application/json:
+                          schema:
+                            type: array
+                            items:
+                              allOf:
+                                - {$ref: '#/components/schemas/Card'}
+                                - type: object
+                                  properties:
+                                    id: {type: integer, format: int64}
                 post:
                   security: [{Editor: []}]
                   requestBody: {$ref: '#/components/requestBodies/Card'}
                   responses:
                     '201': {description: Created}
+                    '400': {description: Invalid request}
                     '403': {description: Editor access required}
               /cards/{id}:
                 put:
@@ -93,8 +142,20 @@ final class Architect extends PlanningAgent {
                   requestBody: {$ref: '#/components/requestBodies/Card'}
                   responses:
                     '204': {description: Updated}
+                    '400': {description: Invalid request}
                     '403': {description: Editor access required}
+                    '404': {description: Card not found}
             components:
+              schemas:
+                Card:
+                  type: object
+                  required: [title, status]
+                  properties:
+                    title: {type: string, minLength: 1, maxLength: 200}
+                    status: {type: string, enum: [To do, In progress, Done]}
+                    description: {type: [string, 'null'], maxLength: 1000}
+                    amountCents: {type: integer, minimum: 0, maximum: 1000000000, default: 0}
+                    stock: {type: integer, minimum: 0, maximum: 1000000000, default: 0}
               securitySchemes:
                 Editor: {type: apiKey, in: header, name: X-Editor}
               requestBodies:
@@ -102,18 +163,16 @@ final class Architect extends PlanningAgent {
                   required: true
                   content:
                     application/json:
-                      schema:
-                        type: object
-                        required: [title, status]
-                        properties:
-                          title: {type: string, minLength: 1, maxLength: 200}
-                          status: {type: string, enum: [To do, In progress, Done]}
-            """.formatted(links),"""
+                      schema: {$ref: '#/components/schemas/Card'}
+            """.formatted(template.title,links),"""
             -- Shared by %s
             CREATE TABLE cards (
               id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
               title VARCHAR(200) NOT NULL,
-              status VARCHAR(20) NOT NULL
+              status VARCHAR(20) NOT NULL,
+              description VARCHAR(1000),
+              amount_cents INTEGER NOT NULL DEFAULT 0,
+              stock INTEGER NOT NULL DEFAULT 0
             );
             """.formatted(links),tasks);
     }

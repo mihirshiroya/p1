@@ -41,6 +41,8 @@ class ImportControllerTest {
                 """;
             zip.putNextEntry(new ZipEntry("criteria.json"));
             zip.write(scope.getBytes());
+            zip.putNextEntry(new ZipEntry("acceptance.json"));
+            zip.write("{\"kind\":\"board\"}".getBytes());
             zip.putNextEntry(new ZipEntry("project.json"));
             zip.write(("{\"name\":\"Board\",\"fields\":{},\"stories\":"+scope+"}").getBytes());
             if (!extra.isEmpty()) {

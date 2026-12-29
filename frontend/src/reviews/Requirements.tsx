@@ -31,6 +31,7 @@ export default function Requirements({ run, refresh }: PageProps) {
         <Pencil size={14} />Edit stories
       </button>}
     </div>
+    <p className="rv-muted">The generator uses a fixed application template. Tests cover its built-in behavior and check that the approved text appears. Review any custom criteria manually.</p>
     <div className="rv-layout">
       <div className="rv-stack">
         {feedback && <blockquote><strong>Feedback on revision {previous?.version}</strong><p>{feedback}</p></blockquote>}

@@ -1,0 +1,1014 @@
+openapi: 3.1.0
+info:
+  title: DevForge AI control plane
+  version: 1.0.0
+  description: |
+    Session-authenticated API for projects, human decisions, workflow execution and evidence.
+    The local development profile supplies a loopback identity. Send X-DevForge on every mutation.
+    UUIDs and example project IDs are opaque strings. Monetary fields use integer USD cents.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: Browser session after OIDC login.
+    statusToken:
+      type: http
+      scheme: bearer
+      description: Read-only project status token for GET /token/project only.
+  parameters:
+    Write:
+      name: X-DevForge
+      in: header
+      required: true
+      schema: {type: string, enum: [dashboard]}
+    Id: {name: id, in: path, required: true, schema: {type: string}}
+    RunQuery: {name: runId, in: query, required: true, schema: {type: string}}
+    Digest:
+      name: digest
+      in: path
+      required: true
+      schema: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+  responses:
+    Error:
+      description: |
+        400 for malformed input, 401 for missing authentication, 403 for forbidden actions,
+        404 for missing or inaccessible records, 409 for stale data or invalid transitions,
+        422 for unsupported imports, 429 for project run quota, 5xx on server error.
+        A security filter may return an empty body.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+        application/json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Run:
+      description: Current run snapshot
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Run'}
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        error: {type: string}
+    Me:
+      type: object
+      required: [email, local, model, offline]
+      properties:
+        email: {type: string, format: email}
+        local: {type: boolean, description: Uses the loopback development identity.}
+        model: {type: string}
+        offline: {type: boolean, description: Uses template planning without a remote model endpoint.}
+    Role: {type: string, enum: [OWNER, MAINTAINER, REVIEWER, VIEWER]}
+    ProjectInput:
+      type: object
+      required: [name, brief, budgetCents]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        brief: {type: string, minLength: 1, maxLength: 12000}
+        budgetCents: {type: integer, minimum: 1, maximum: 100000000}
+        archived: {type: boolean, description: Applied on update only. Defaults to false when omitted.}
+    Project:
+      type: object
+      required: [id, name, brief, stack, owner, role, budgetCents, archived, createdAt]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        brief: {type: string}
+        stack: {type: string}
+        owner: {type: string}
+        role: {$ref: '#/components/schemas/Role'}
+        budgetCents: {type: integer}
+        archived: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    Member:
+      type: object
+      required: [email, role]
+      properties:
+        email: {type: string, format: email, maxLength: 255}
+        role: {$ref: '#/components/schemas/Role'}
+    MemberInput:
+      type: object
+      required: [email, role]
+      properties:
+        email: {type: string, format: email, maxLength: 255}
+        role: {type: string, enum: [MAINTAINER, REVIEWER, VIEWER]}
+    Audit:
+      type: object
+      required: [action, actor, detail, at]
+      properties:
+        action: {type: string}
+        actor: {type: string}
+        detail: {type: string}
+        at: {type: string, format: date-time}
+    RunStatus:
+      type: string
+      enum: [DRAFT, WAITING_FOR_ANSWER, SPEC_REVIEW, DESIGN_REVIEW, BUILDING, VERIFYING, REVIEWING, STAGING, DELIVERED, PAUSED, BUDGET_STOPPED, CANCELLED, FAILED]
+    Agent: {type: string, enum: [Product, Architect, QA, Developer, Reviewer, DevOps]}
+    RunEvent:
+      type: object
+      required: [id, at, agent, status, message]
+      properties:
+        id: {type: integer, format: int64}
+        at: {type: string, format: date-time}
+        agent: {$ref: '#/components/schemas/Agent'}
+        status: {$ref: '#/components/schemas/RunStatus'}
+        message: {type: string}
+    Charge:
+      type: object
+      required: [agent, cents, at, model]
+      properties:
+        agent: {$ref: '#/components/schemas/Agent'}
+        cents: {type: integer}
+        at: {type: string, format: date-time}
+        model: {type: string}
+    Story:
+      type: object
+      required: [id, title, criteria]
+      properties:
+        id: {type: string, pattern: '^US-[1-9][0-9]*$'}
+        title: {type: string, minLength: 1, maxLength: 500}
+        criteria:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {type: string, minLength: 1, maxLength: 1000}
+    Stories:
+      type: array
+      minItems: 1
+      maxItems: 12
+      items: {$ref: '#/components/schemas/Story'}
+    Spec:
+      type: object
+      required: [id, version, createdAt, hash, stories, questions]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        hash: {type: string}
+        stories: {$ref: '#/components/schemas/Stories'}
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, text]
+            properties:
+              id: {type: string}
+              text: {type: string}
+    Task:
+      type: object
+      required: [id, title, storyId, dependsOn]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        storyId: {type: string}
+        dependsOn: {type: array, items: {type: string}}
+    Design:
+      type: object
+      required: [id, version, hash, createdAt, openapi, schema, tasks]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        hash: {type: string}
+        createdAt: {type: string, format: date-time}
+        openapi: {type: string, description: YAML contract of the proposed generated application.}
+        schema: {type: string}
+        tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
+    Answer:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string, minLength: 1, maxLength: 800}
+    Edit:
+      type: object
+      required: [hash, stories]
+      properties:
+        hash: {type: string}
+        stories: {$ref: '#/components/schemas/Stories'}
+    Vote:
+      type: object
+      required: [approved, hash]
+      properties:
+        approved: {type: boolean}
+        hash: {type: string, description: The exact revision hash returned by the server.}
+        comment: {type: string, maxLength: 800, description: A nonblank explanation is required for rejection.}
+    Decision:
+      type: object
+      required: [revisionId, approved, hash, comment, by, at]
+      properties:
+        revisionId: {type: string}
+        approved: {type: boolean}
+        hash: {type: string}
+        comment: {type: string}
+        by: {type: string}
+        at: {type: string, format: date-time}
+    Evidence:
+      type: object
+      required: [logs, healthy, branch, commit, digest, url, diff, tests, findings, checks, passed, reason, links]
+      properties:
+        guide: {type: string}
+        logs: {type: array, items: {type: string}}
+        healthy: {type: boolean}
+        branch: {type: string}
+        base: {type: string}
+        qa: {type: string}
+        commit: {type: string}
+        digest: {type: string}
+        url: {type: string, description: Empty until staging health is verified.}
+        diff: {type: string}
+        tests:
+          type: array
+          items:
+            type: object
+            required: [name, status, detail]
+            properties:
+              name: {type: string}
+              status: {type: string}
+              detail: {type: string}
+              storyId: {type: string}
+              commit: {type: string}
+        findings:
+          type: array
+          items:
+            type: object
+            required: [severity, message]
+            properties:
+              severity: {type: string}
+              message: {type: string}
+        checks: {type: object, additionalProperties: {type: boolean}}
+        passed: {type: boolean}
+        reason: {type: string}
+        links:
+          type: array
+          items:
+            type: object
+            required: [storyId, taskId, test, commit, digest]
+            properties:
+              storyId: {type: string}
+              taskId: {type: string}
+              test: {type: string}
+              commit: {type: string}
+              digest: {type: string}
+        attempt: {type: integer}
+        rollback: {type: string}
+        reviewedCommit: {type: string}
+        reviewedDigest: {type: string}
+    EvidenceResult:
+      description: Returns an empty object before the first build report.
+      oneOf:
+        - {$ref: '#/components/schemas/Evidence'}
+        - {type: object, maxProperties: 0}
+    DiffResult:
+      type: object
+      description: Returns an empty object before the first build report.
+      properties:
+        diff: {type: string}
+    Run:
+      type: object
+      required: [id, name, role, projectId, brief, status, agent, createdAt, updatedAt, budgetCents, spentCents, projectSpentCents, events, specs, designs, answers, decisions, costs, evidence]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        role: {$ref: '#/components/schemas/Role'}
+        projectId: {type: string}
+        brief: {type: string}
+        status: {$ref: '#/components/schemas/RunStatus'}
+        agent: {$ref: '#/components/schemas/Agent'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        budgetCents: {type: integer}
+        spentCents: {type: integer}
+        projectSpentCents: {type: integer}
+        events: {type: array, items: {$ref: '#/components/schemas/RunEvent'}}
+        specs: {type: array, items: {$ref: '#/components/schemas/Spec'}}
+        designs: {type: array, items: {$ref: '#/components/schemas/Design'}}
+        answers: {type: object, additionalProperties: {type: string}}
+        decisions: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+        costs: {type: array, items: {$ref: '#/components/schemas/Charge'}}
+        evidence:
+          oneOf:
+            - {$ref: '#/components/schemas/Evidence'}
+            - {type: 'null'}
+    Baseline:
+      type: object
+      required: [name, kind, stories, commit, checks, passed, reason]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [board, expense, inventory]}
+        stories: {$ref: '#/components/schemas/Stories'}
+        commit: {type: string}
+        checks: {type: object, additionalProperties: {type: boolean}}
+        passed: {type: boolean}
+        reason: {type: string}
+    Preferences:
+      type: object
+      required: [approvals, questions, failures, budget, readThrough]
+      properties:
+        approvals: {type: boolean}
+        questions: {type: boolean}
+        failures: {type: boolean}
+        budget: {type: boolean}
+        readThrough: {type: integer, format: int64, description: Last seen event ID for this project.}
+    Report:
+      type: object
+      required: [runId, requestId, summary, steps, expected]
+      properties:
+        runId: {type: string}
+        requestId: {type: string, format: uuid}
+        summary: {type: string, minLength: 1, maxLength: 180}
+        steps: {type: string, minLength: 1, maxLength: 600}
+        expected: {type: string, minLength: 1, maxLength: 600}
+    Incident:
+      type: object
+      required: [id, summary, steps, expected, hits, lastSeen, ticket, scenario, patch, status]
+      properties:
+        id: {type: string}
+        summary: {type: string}
+        steps: {type: string}
+        expected: {type: string}
+        hits: {type: integer}
+        lastSeen: {type: string, format: date-time}
+        ticket: {type: [string, 'null']}
+        scenario: {type: [string, 'null']}
+        patch: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+    Operations:
+      type: object
+      required: [preferences, alerts, incidents]
+      properties:
+        preferences: {$ref: '#/components/schemas/Preferences'}
+        incidents: {type: array, items: {$ref: '#/components/schemas/Incident'}}
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [id, runId, message, status, at]
+            properties:
+              id: {type: integer, format: int64}
+              runId: {type: string}
+              message: {type: string}
+              status: {$ref: '#/components/schemas/RunStatus'}
+              at: {type: string, format: date-time}
+    Limits:
+      type: object
+      required: [monthlyRuns, timelineDays]
+      properties:
+        monthlyRuns: {type: integer, minimum: 0, maximum: 100000, description: Zero disables the UTC monthly limit.}
+        timelineDays:
+          description: Age threshold for expiring terminal run timeline messages. Zero disables expiration.
+          oneOf:
+            - {type: integer, const: 0}
+            - {type: integer, minimum: 7, maximum: 3650}
+    Token:
+      type: object
+      description: Token metadata with timestamps in milliseconds since the Unix epoch.
+      required: [id, label, createdAt, expiresAt, revokedAt, lastUsedAt]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        createdAt: {type: integer, format: int64}
+        expiresAt: {type: integer, format: int64}
+        revokedAt: {type: [integer, 'null'], format: int64}
+        lastUsedAt: {type: [integer, 'null'], format: int64}
+    Team:
+      type: object
+      required: [limits, runsThisMonth, tokens]
+      properties:
+        limits: {$ref: '#/components/schemas/Limits'}
+        runsThisMonth: {type: integer}
+        tokens: {type: array, items: {$ref: '#/components/schemas/Token'}}
+    IssueToken:
+      type: object
+      required: [label, days]
+      properties:
+        label: {type: string, minLength: 1, maxLength: 64}
+        days: {type: integer, minimum: 1, maximum: 365}
+    Issued:
+      type: object
+      required: [id, token]
+      properties:
+        id: {type: string}
+        token: {type: string, description: Secret returned only at creation.}
+    TokenStatus:
+      type: object
+      required: [project, runs]
+      properties:
+        project:
+          type: object
+          required: [id, name, archived]
+          properties:
+            id: {type: string}
+            name: {type: string}
+            archived: {type: boolean}
+        runs:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [id, status, created_at, updated_at]
+            properties:
+              id: {type: string}
+              status: {$ref: '#/components/schemas/RunStatus'}
+              created_at: {type: string, format: date-time}
+              updated_at: {type: string, format: date-time}
+    Records:
+      type: array
+      items: {type: object, additionalProperties: true}
+    Export:
+      type: object
+      description: Snapshot including raw database records. Excludes token secrets and runner artifacts.
+      required: [project, limits, members, audit, runs, events, releaseDecisions, incidents, tickets]
+      properties:
+        project: {$ref: '#/components/schemas/Project'}
+        limits: {$ref: '#/components/schemas/Limits'}
+        members: {$ref: '#/components/schemas/Records'}
+        audit: {$ref: '#/components/schemas/Records'}
+        runs: {$ref: '#/components/schemas/Records'}
+        events: {$ref: '#/components/schemas/Records'}
+        releaseDecisions: {$ref: '#/components/schemas/Records'}
+        incidents: {$ref: '#/components/schemas/Records'}
+        tickets: {$ref: '#/components/schemas/Records'}
+    ProductionVote:
+      type: object
+      required: [runId, commit, approved, expectedVersion]
+      properties:
+        runId: {type: string}
+        commit: {type: string}
+        approved: {type: boolean}
+        expectedVersion: {type: integer, format: int64}
+    Gate:
+      type: object
+      required: [runId, commit, digest, version, approved, by, at]
+      properties:
+        runId: {type: string}
+        commit: {type: string}
+        digest: {type: string}
+        version: {type: integer, format: int64}
+        approved: {type: boolean}
+        by: {type: string, description: Empty before the first decision.}
+        at: {type: string, description: ISO 8601 instant or empty before the first decision.}
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Read the current identity and model configuration
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects:
+    get:
+      operationId: listProjects
+      summary: List all projects visible to the caller
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Project'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createProject
+      summary: Create a project with the caller as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getProject
+      summary: Read the project and membership role
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateProject
+      summary: Replace project settings as owner or edit the brief as maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectInput'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Project'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/members:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: listMembers
+      summary: List project members
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Member'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: setMember
+      summary: Add a member or change a role as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberInput'}
+      responses:
+        '200': {description: Change applied with no response body}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeMember
+      summary: Remove a member as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+        - {name: email, in: query, required: true, schema: {type: string, format: email}}
+      responses:
+        '200': {description: Change applied with no response body}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/audit:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: listAudit
+      summary: Read up to 200 recent project audit events as owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Audit'}}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/runs:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: startRun
+      summary: Start or retrieve a run by project and idempotency key as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 150}}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs:
+    get:
+      operationId: listRuns
+      summary: List visible runs in descending update order
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Run'}}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getRun
+      summary: Read a run with the current revisions and evidence
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/pause:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: pauseRun
+      summary: Pause an eligible run as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/resume:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: resumeRun
+      summary: Resume an eligible run as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/cancel:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: cancelRun
+      summary: Cancel an eligible run as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/events:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: streamEvents
+      summary: Stream RunEvent JSON via SSE after the given ID. Last-Event-ID overrides after.
+      parameters:
+        - {name: Last-Event-ID, in: header, schema: {type: integer, format: int64}}
+        - {name: after, in: query, schema: {type: integer, format: int64, default: 0}}
+      responses:
+        '200':
+          description: One RunEvent object per SSE data field. Reconnect after timeout with the last event ID.
+          content:
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/RunEvent'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/costs:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getCharges
+      summary: Read reserved costs for all activities
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Charge'}}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/evidence:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getEvidence
+      summary: Read the latest evidence when available
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvidenceResult'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/diff:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getDiff
+      summary: Read the unified patch when available
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DiffResult'}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/archive:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: downloadRun
+      summary: Download the source bundle and reports when available
+      responses:
+        '200':
+          description: Success
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+  /runs/{id}/staging:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: previewRun
+      summary: Open a sandboxed read-only preview of a delivered run
+      responses:
+        '200':
+          description: Success
+          content:
+            text/html:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+  /questions/{id}/answer:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: answerQuestion
+      summary: Answer an open question as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Answer'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /spec-revisions/{id}/edit:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: editSpec
+      summary: Append a revised set of numbered stories as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Edit'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /spec-revisions/{id}/decision:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: decideSpec
+      summary: Approve or reject the current requirements as owner or reviewer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Vote'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /design-revisions/{id}/decision:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: decideDesign
+      summary: Approve or reject the current design as owner or reviewer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Vote'}
+      responses:
+        '200': {$ref: '#/components/responses/Run'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/imports:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: baselineImport
+      summary: Validate a compatible export and run an isolated baseline as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Baseline'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/operations:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getOperations
+      summary: List incidents and in-app alerts for the caller
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Operations'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/notifications:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: updatePreferences
+      summary: Save personal in-app alert preferences and read cursor
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Preferences'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Preferences'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/incidents:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: reportIncident
+      summary: Record an occurrence once per request ID and run as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Report'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string}}}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/tickets/{ticket}/patch:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: ticket, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: requestPatch
+      summary: Start or retrieve a ticket patch run as owner or maintainer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, required: [runId], properties: {runId: {type: string}}}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/team:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: getTeam
+      summary: Read project quotas and token metadata as owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Team'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: updateLimits
+      summary: Set project quotas and timeline retention as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Limits'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Limits'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/tokens:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      operationId: issueToken
+      summary: Issue a status token as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IssueToken'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Issued'}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/tokens/{token}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {name: token, in: path, required: true, schema: {type: string}}
+    delete:
+      operationId: revokeToken
+      summary: Revoke a status token by its ID as owner
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      responses:
+        '200': {description: Change applied with no response body}
+        default: {$ref: '#/components/responses/Error'}
+  /projects/{id}/export:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      operationId: exportProject
+      summary: Download project records as owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Export'}
+        default: {$ref: '#/components/responses/Error'}
+  /token/project:
+    get:
+      operationId: readStatus
+      summary: Read a project summary and its last 30 runs using a scoped token
+      security: [{statusToken: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenStatus'}
+        default: {$ref: '#/components/responses/Error'}
+  /images/{digest}/approval:
+    parameters:
+      - {$ref: '#/components/parameters/Digest'}
+    get:
+      operationId: readGate
+      summary: Read the production decision and version for this staged image
+      parameters:
+        - {$ref: '#/components/parameters/RunQuery'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Gate'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: decideGate
+      summary: Approve or revoke production approval as owner or reviewer
+      parameters:
+        - {$ref: '#/components/parameters/Write'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProductionVote'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Gate'}
+        default: {$ref: '#/components/responses/Error'}
+  /images/{digest}/production-manifest:
+    parameters:
+      - {$ref: '#/components/parameters/Digest'}
+    get:
+      operationId: downloadManifest
+      summary: Download the approved production manifest as owner
+      parameters:
+        - {$ref: '#/components/parameters/RunQuery'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Gate'}
+        default: {$ref: '#/components/responses/Error'}

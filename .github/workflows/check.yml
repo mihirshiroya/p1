@@ -17,3 +17,8 @@ jobs:
       - run: backend/mvnw verify
       - run: npm ci && npm run build
         working-directory: frontend
+      - run: npm run contract -- --check && npm test
+        working-directory: frontend
+      - run: python3 -m unittest discover -s runner -v
+      - run: python3 -m unittest discover -s evaluation -v
+      - run: docker compose --profile infra config --quiet

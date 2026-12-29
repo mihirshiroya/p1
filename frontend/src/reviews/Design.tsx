@@ -98,7 +98,7 @@ function TaskGraph({ tasks }: { tasks: Task[] }) {
         edges={edges} nodesConnectable={false} nodesDraggable={false} deleteKeyCode={null}
         zoomOnScroll={false} preventScrolling={false} onNodeClick={(_, node) => setSelection(node.id)}>
         <Background gap={18} color="#c4c7d8" />
-        <Controls showInteractive={false} />
+        <Controls position="top-left" showInteractive={false} />
       </ReactFlow>
     </div> : <div className="rv-error" role="alert">This plan has a missing task or a dependency cycle.</div>}
     {tasks.map(t => <button type="button" className="rv-task" key={t.id} aria-pressed={selection === t.id}

@@ -1,5 +1,9 @@
 package io.devforge.run;
 
+import io.devforge.runner.Runner;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,6 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name="forge.worker.enabled",matchIfMissing=true)
 class RunWorker {
+    @Autowired private ObservationRegistry observations=ObservationRegistry.NOOP;
     private final RunStore store;
     private final Map<String,Activity> agents;
     private final Map<String,RunStore.Claim> active = new ConcurrentHashMap<>();
@@ -50,7 +55,12 @@ class RunWorker {
         if (claim==null) return false;
         active.put(id,claim);
         try {
-            work(claim,agents.get(claim.row().agent()));
+            var agent = agents.get(claim.row().agent());
+            Observation.createNotStarted("devforge.agent",observations)
+                .lowCardinalityKeyValue("agent",agent.name())
+                .highCardinalityKeyValue("run.id",id)
+                .highCardinalityKeyValue("activity.key",claim.job().key())
+                .observe(() -> work(claim,agent));
             return true;
         } finally {
             active.remove(id,claim);
@@ -65,13 +75,16 @@ class RunWorker {
     void work(RunStore.Claim claim, Activity activity) {
         Activity.Next next;
         try {
-            next = activity.execute(claim.job());
+            next = ScopedValue.where(Runner.PROGRESS, message -> store.progress(claim,message))
+                    .call(() -> activity.execute(claim.job()));
         } catch (Exception ex) {
             // Model responses and runner exceptions may contain secrets. Never echo them to logs.
             var kind = ex.getClass().getSimpleName();
             String error = ex instanceof Activity.Failure ? ex.getMessage() : "Activity failed (" + kind + ").";
             next = new Activity.Next(activity.name(),"FAILED",error);
         }
+        var observation = observations.getCurrentObservation();
+        if (observation!=null) observation.lowCardinalityKeyValue("status",next.status());
         store.finish(claim,next);
     }
 }

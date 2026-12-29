@@ -14,6 +14,7 @@ final class Reviewer implements Activity {
         var data=job.data();
         var proof=data.evidence;
         String reason=blocker(data);
+        if (proof==null) return new Next(name(),"FAILED",reason);
         String commit=(String) proof.getOrDefault("commit","");
         String digest=(String) proof.getOrDefault("digest","");
         var links=new ArrayList<Map<String,String>>();
@@ -61,7 +62,7 @@ final class Reviewer implements Activity {
         if (!(e.get("tests") instanceof List<?> tests) || tests.isEmpty()) return "Missing test report.";
         for (var item:tests) {
             if (!(item instanceof Map<?,?> test) || !"PASSED".equals(test.get("status"))
-                 || (test.containsKey("commit") && !commit.equals(test.get("commit")))) return "Test failure or commit mismatch.";
+                 || !commit.equals(test.get("commit"))) return "Test failure or commit mismatch.";
         }
         for (var story:data.specs.getLast().stories()) {
             if (testFor(e,story.id()).isBlank()) return "Missing evidence for "+story.id()+".";

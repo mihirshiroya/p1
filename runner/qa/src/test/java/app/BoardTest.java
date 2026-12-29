@@ -14,9 +14,13 @@ class BoardTest {
     final HttpClient client = HttpClient.newHttpClient();
 
     HttpResponse<String> call(String method, String path, String key, String status) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/cards" + path))
+        return request(method, "/cards"+path, key, "{\"title\":\"First\",\"status\":\"" + status + "\"}");
+    }
+
+    HttpResponse<String> request(String method, String path, String key, String body) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Content-Type", "application/json").header("X-Editor", key)
-            .method(method, HttpRequest.BodyPublishers.ofString("{\"title\":\"First\",\"status\":\"" + status + "\"}"))
+            .method(method, HttpRequest.BodyPublishers.ofString(body))
             .build(), HttpResponse.BodyHandlers.ofString());
     }
 
@@ -27,5 +31,20 @@ class BoardTest {
         assertEquals(204, call("PUT","/1","localqa","Done").statusCode());
         assertEquals(403, call("PUT","/1","viewer","To do").statusCode());
         assertTrue(call("GET","","","").body().contains("Done"));
+        String first = """
+            {"title":"First","status":"Done","amountCents":2315,"stock":5}
+            """;
+        String next = """
+            {"title":"Next","status":"To do","amountCents":785,"stock":6}
+            """;
+        assertEquals(204,request("PUT","/cards/1","localqa",first).statusCode());
+        assertEquals(201,request("POST","/cards","localqa",next).statusCode());
+        assertEquals(403,request("PUT","/cards/1","viewer",next).statusCode());
+        assertEquals(400,request("POST","/cards","localqa",next.replace("785","-1")).statusCode());
+        assertEquals(400,request("POST","/cards","localqa",next.replace("785","1.5")).statusCode());
+        var summary = request("GET","/summary","","").body();
+        assertTrue(summary.contains("\"totalCents\":3100"),summary);
+        assertTrue(summary.contains("\"stock\":11"),summary);
+        assertTrue(summary.contains("\"lowStockCount\":1"),summary);
     }
 }

@@ -14,6 +14,7 @@ final class Product extends PlanningAgent {
 
     @Override Next plan(Job job) {
         var data=job.data();
+        var template=Template.select(job);
         var previous=data.specs.isEmpty() ? List.of() : data.specs.getLast().stories();
         var feedback=data.decisions.isEmpty() ? "" : data.decisions.getLast().comment();
         var answered=new LinkedHashMap<String,String>();
@@ -26,10 +27,10 @@ final class Product extends PlanningAgent {
                 Convert this brief into up to 12 testable user stories with IDs US-1, US-2, etc.
                 Each needs a title and one or more observable acceptance criteria. Revise prior stories using
                 feedback and answered questions. Ask only essential unresolved questions (up to five).
-                The build target is a project board with editable cards, optional description field, three
-                status columns and an editor key. Include only implementable stories. If users request
+                The build target is a %s with editable cards, optional description field, three status
+                columns and an editor key. %s. Include only implementable stories. If users request
                 incompatible features, ask which work items they would like to manage on a board.
-                """,Map.of("project",job.name(),"brief",job.brief(),"previous",previous,
+                """.formatted(template.title,template.capability),Map.of("project",job.name(),"brief",job.brief(),"previous",previous,
                     "feedback",feedback,"answers",answered),Draft.class,()->offline(job,feedback));
         if (draft.questions()==null || draft.questions().size()>5 || draft.questions().stream().anyMatch(q->!text(q,500)))
             throw new Failure("Invalid questions in model response.");
@@ -58,8 +59,10 @@ final class Product extends PlanningAgent {
     private Draft offline(Job job,String feedback) {
         var brief=ModelGateway.redact(job.brief()).strip();
         boolean board=brief.toLowerCase(Locale.ROOT).matches("(?s).*\\b(boards?|kanban|cards?|tasks?|todos?)\\b.*");
-        var questions=job.data().answers.isEmpty() && (!board || brief.contains("?"))
-                ? List.of("The local template builds a task board. What should its cards track for "+job.name()+"?")
+        var template=Template.current(job.data());
+        boolean unsupported=template==Template.BOARD && !board;
+        var questions=job.data().answers.isEmpty() && (unsupported || brief.contains("?"))
+                ? List.of("The selected template is "+template.title+". What should its cards track for "+job.name()+"?")
                 : List.<String>of();
         var criteria=new ArrayList<>(List.of("The board shows the project title and the approved scope.",
                 "An editor can add a named card to To do. Blank titles are rejected."));
@@ -80,14 +83,6 @@ final class Product extends PlanningAgent {
             revised.set(0,new Story(original.id(),original.title(),amended));
             return new Draft(revised,List.of());
         }
-        return new Draft(List.of(
-            new Story("US-1","Create cards on the "+job.name()+" board",criteria),
-            new Story("US-2","Move a card and keep its progress",List.of(
-                "An editor can move a card from To do to In progress or Done.",
-                "Reloading the board preserves the updated status.")),
-            new Story("US-3","Protect the board from unauthorized changes",List.of(
-                "Viewers can read cards without an editor key.",
-                "A viewer update returns HTTP 403 and leaves the card unchanged."))
-        ),questions);
+        return new Draft(template.stories(job.name(),criteria),questions);
     }
 }

@@ -53,6 +53,8 @@ class WorkflowTest {
         var run=perform(write(p+"/runs",Map.of()).header("Idempotency-Key","request"));
         var id=run.get("id").asString();
         var path="/api/v1/runs/"+id;
+        api.perform(get("/api/v1/runs").with(user("stranger"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
         api.perform(get(path).with(user("stranger"))).andExpect(status().isNotFound());
         api.perform(get(path+"/events").with(user("stranger"))).andExpect(status().isNotFound());
         api.perform(write(path+"/pause",Map.of()).with(user(viewer))).andExpect(status().isForbidden());
@@ -69,7 +71,7 @@ class WorkflowTest {
 
         var report=ReviewerTest.build().data().evidence;
         report.put("tests",List.of("US-1","US-2","US-3").stream()
-                .map(s->Map.of("storyId",s,"name","Test "+s,"status","PASSED")).toList());
+                .map(s->Map.of("storyId",s,"name","Test "+s,"status","PASSED","commit",COMMIT)).toList());
         when(runner.execute(eq(id),anyString(),anyString(),anyString(),anyList(),eq(0),anyMap())).thenReturn(report);
         when(runner.stage(eq(id),anyString(),eq(COMMIT),eq(DIGEST)))
                 .thenReturn(Map.of("url",path+"/staging","healthy",true,"commit",COMMIT,"digest",DIGEST));
@@ -77,6 +79,8 @@ class WorkflowTest {
         assertThat(worker.advance(id)).isFalse();
         verify(runner,times(1)).stage(eq(id),anyString(),eq(COMMIT),eq(DIGEST));
         var finished=perform(get(path).with(user(viewer)));
+        var list=perform(get("/api/v1/runs").with(user(viewer)));
+        assertThat(list.get(0)).isEqualTo(finished);
         assertThat(finished.get("status").asString()).isEqualTo("DELIVERED");
         assertThat(finished.get("spentCents").asInt()).isEqualTo(10);
         assertThat(finished.at("/evidence/links").size()).isEqualTo(design.get("tasks").size());

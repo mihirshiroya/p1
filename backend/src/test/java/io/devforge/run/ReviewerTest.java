@@ -14,7 +14,7 @@ class ReviewerTest {
         var checks=new HashMap<String,Boolean>();
         Reviewer.REQUIRED.forEach(k->checks.put(k,true));
         d.evidence=new HashMap<>(Map.of("passed",true,"commit",COMMIT,"digest",DIGEST,"findings",List.of(),
-                "tests",List.of(Map.of("name","Browser","storyId","US-1","status","PASSED")),"checks",checks));
+                "tests",List.of(Map.of("name","Browser","storyId","US-1","status","PASSED","commit",COMMIT)),"checks",checks));
         return new Activity.Job("r","p","Board","Brief","key",d);
     }
 
@@ -27,11 +27,15 @@ class ReviewerTest {
             assertThat(reviewer.execute(job).status()).isEqualTo("FAILED");
         }
         for (var tests:List.of(List.of(),List.of(Map.of("status","FAILED")),
+                List.of(Map.of("status","PASSED","storyId","US-1","name","Test")),
                 List.of(Map.of("status","PASSED","storyId","US-1","name","Test","commit","stale")))) {
             var job=build();
             job.data().evidence.put("tests",tests);
             assertThat(reviewer.execute(job).status()).isEqualTo("FAILED");
         }
+        var missing = build();
+        missing.data().evidence=null;
+        assertThat(reviewer.execute(missing).status()).isEqualTo("FAILED");
         var critical=build();
         critical.data().evidence.put("findings",List.of(Map.of("severity","CRITICAL")));
         assertThat(reviewer.execute(critical).status()).isEqualTo("FAILED");

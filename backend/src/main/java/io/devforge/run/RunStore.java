@@ -2,6 +2,9 @@ package io.devforge.run;
 
 import io.devforge.project.Access;
 import java.time.Instant;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import org.springframework.transaction.annotation.Isolation;
 import java.util.*;
 import java.util.function.BiFunction;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,12 +37,16 @@ public class RunStore {
 
     private ResponseStatusException missing() { return new ResponseStatusException(NOT_FOUND, "Run not found"); }
 
+    private Row readRow(ResultSet r) throws SQLException {
+        return new Row(r.getString("id"),r.getString("project_id"),r.getString("name"),r.getString("brief"),
+            r.getString("agent"),r.getString("status"),json.readValue(r.getString("checkpoint"),Checkpoint.class),
+            r.getInt("generation"),r.getString("claim_token"),r.getLong("claimed_until"),r.getLong("spent_cents"),
+            r.getString("created_at"),r.getString("updated_at"));
+    }
+
     private Row get(String id, boolean lock) {
-        return db.query("select * from runs where id=?" + (lock ? " for update" : ""), (r, i) ->
-            new Row(id, r.getString("project_id"), r.getString("name"), r.getString("brief"), r.getString("agent"),
-                    r.getString("status"), json.readValue(r.getString("checkpoint"), Checkpoint.class), r.getInt("generation"),
-                    r.getString("claim_token"), r.getLong("claimed_until"), r.getLong("spent_cents"), r.getString("created_at"), r.getString("updated_at")), id)
-                .stream().findFirst().orElseThrow(this::missing);
+        return db.query("select * from runs where id=?" + (lock ? " for update" : ""),
+            (r,i) -> readRow(r),id).stream().findFirst().orElseThrow(this::missing);
     }
 
     private long lockProject(String project) {
@@ -92,21 +99,40 @@ public class RunStore {
             """,Integer.class,run,user)>0;
     }
 
-    List<Map<String,Object>> list() {
-        return db.queryForList("""
-            select r.id from runs r join memberships m on m.project_id=r.project_id where m.user_id=? order by r.updated_at desc
-            """,String.class,access.user()).stream().map(this::view).toList();
+    // One consistent snapshot, two role-filtered reads regardless of run count.
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public List<Map<String,Object>> list() {
+        String user = access.user();
+        var byRun = new HashMap<String,List<Event>>();
+        db.query("""
+            select e.* from run_events e join runs r on r.id=e.run_id
+            join memberships m on m.project_id=r.project_id where m.user_id=? order by e.id
+            """, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                var item = new Event(rs.getLong("id"),rs.getString("agent"),rs.getString("status"),
+                    rs.getString("message"),rs.getString("occurred_at"));
+                byRun.computeIfAbsent(rs.getString("run_id"),unused->new ArrayList<>()).add(item);
+            },user);
+        return db.query("""
+            select r.*,m.role,p.budget_cents,sum(r.spent_cents) over(partition by r.project_id) as project_total
+            from runs r join projects p on p.id=r.project_id join memberships m on m.project_id=r.project_id
+            where m.user_id=? order by r.updated_at desc,r.id
+            """,(rs,i) -> render(readRow(rs),rs.getString("role"),rs.getLong("budget_cents"),
+                rs.getLong("project_total"),byRun.getOrDefault(rs.getString("id"),List.of())),user);
     }
 
     Map<String,Object> view(String id) {
         Row r = get(id,false);
         var p = access.require(r.project);
+        return render(r,p.role(),p.budgetCents(),spent(r.project),events(id,0));
+    }
+
+    private Map<String,Object> render(Row r,String role,long budget,long total,List<Event> history) {
         var result = new LinkedHashMap<String,Object>();
         result.put("id",r.id); result.put("name",r.name); result.put("projectId",r.project);
-        result.put("role",p.role()); result.put("brief",r.brief); result.put("status",r.status); result.put("agent",r.agent);
+        result.put("role",role); result.put("brief",r.brief); result.put("status",r.status); result.put("agent",r.agent);
         result.put("createdAt",r.createdAt); result.put("updatedAt",r.updatedAt); result.put("spentCents",r.spent);
-        result.put("budgetCents",p.budgetCents()); result.put("projectSpentCents",spent(r.project));
-        result.put("events",events(id,0)); result.put("costs",r.data.costs); result.put("specs",r.data.specs);
+        result.put("budgetCents",budget); result.put("projectSpentCents",total);
+        result.put("events",history); result.put("costs",r.data.costs); result.put("specs",r.data.specs);
         result.put("answers",r.data.answers); result.put("designs",r.data.designs);
         result.put("decisions",r.data.decisions); result.put("evidence",r.data.evidence);
         return result;
@@ -194,6 +220,13 @@ public class RunStore {
         event(r.id,r.agent,r.status,r.agent+" started · "+agent.model());
         if (cents>0 && limit-spent(r.project)<=limit/5) event(r.id,r.agent,r.status,"Budget warning · 20% or less remaining.");
         return new Claim(r,new Activity.Job(r.id,r.project,r.name,r.brief,r.id+":"+r.generation,r.data),token);
+    }
+
+    @Transactional
+    public void progress(Claim claim, String message) {
+        Row current = get(claim.row.id,true);
+        if (current.generation==claim.row.generation && claim.token.equals(current.token))
+            event(current.id,current.agent,current.status,message);
     }
 
     void renew(Claim claim) {

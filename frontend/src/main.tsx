@@ -5,9 +5,13 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import App from './App'
 
-const client = new QueryClient({defaultOptions:{queries:{retry:1,staleTime:2000}}})
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2000 } } })
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
-    <BrowserRouter><Routes><Route path="*" element={<App/>}/></Routes></BrowserRouter>
+    <BrowserRouter>
+      <Routes>
+        <Route path="*" element={<App />} />
+      </Routes>
+    </BrowserRouter>
   </QueryClientProvider>
 )

@@ -4,7 +4,6 @@ import io.devforge.runner.Runner;
 import java.util.*;
 import org.springframework.stereotype.Component;
 
-
 /** Only the acceptance manifest and approved stories cross the trust boundary.
  * The runner commits test files first and independently enforces its path policy.
  */
@@ -22,7 +21,7 @@ final class BuildAgents {
             if (data.evidence==null) {
                 for (var story:data.specs.getLast().stories())
                     data.lockedTests.put(story.id(),gateway.hash(story));
-                return new Next("Developer","BUILDING",data.lockedTests.size()+" acceptance manifests locked for the project board.");
+                return new Next("Developer","BUILDING",data.lockedTests.size()+" acceptance manifests locked for "+Template.current(data).title+".");
             }
             if (!Boolean.TRUE.equals(data.evidence.get("passed")) && Boolean.TRUE.equals(data.evidence.get("repairable"))) {
                 if (data.repairs>=3) {
@@ -56,9 +55,10 @@ final class BuildAgents {
         }
 
         private Map<String,String> customize(Job job) {
-            if (!gateway.remote()) return Map.of();
             var data=job.data();
-            var input=Map.of("name",job.name(),"template",runner.template(),"spec",data.specs.getLast(),
+            var template=Template.current(data);
+            if (!gateway.remote()) return template.defaults;
+            var input=Map.of("name",job.name(),"kind",template.title,"template",runner.template(),"spec",data.specs.getLast(),
                 "design",data.designs.getLast(),"attempt",data.repairs,
                 "previous",data.evidence==null?Map.of():data.evidence.getOrDefault("fields",Map.of()),
                 "verification",data.evidence==null?List.of():data.evidence.getOrDefault("logs",List.of()));
@@ -68,7 +68,7 @@ final class BuildAgents {
                 subtitle max 80 characters and accent must be a hex color #rrggbb. Use an empty string
                 for unused fields. On a repair attempt correct issues identified by verification.
                 """,input,Board.class,()->null);
-            return output.fields();
+            return template.customize(output.fields());
         }
 
         public Next execute(Job job) throws Exception {

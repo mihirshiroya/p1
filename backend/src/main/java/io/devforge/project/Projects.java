@@ -28,6 +28,7 @@ public class Projects {
 
     @GetMapping("/me") Map<String,Object> me() {
         return Map.of("email",access.user(),"local",!env.matchesProfiles("oidc"),
+                "offline",env.getProperty("forge.model.url","").isBlank(),
                 "model",env.getProperty("FORGE_MODEL_NAME","Local templates"));
     }
     @GetMapping("/projects") List<Project> list() { return access.projects(null); }

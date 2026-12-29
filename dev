@@ -6,6 +6,16 @@ if [[ ${1:-} == --postgres ]]; then
   docker compose up -d --wait postgres
   export DB_URL=jdbc:postgresql://127.0.0.1:5432/devforge DB_PASSWORD="${DB_PASSWORD:-devforge-local}"
 fi
+# Prepare the trusted dependency image before starting a full build workspace.
+if [[ ${FORGE_PLAN_ONLY:-false} != true ]]; then
+  if ! docker info --format '{{json .Runtimes}}' | grep -q runsc; then
+    echo "Docker with runsc is required. Use FORGE_PLAN_ONLY=true ./dev for planning only." >&2
+    exit 1
+  fi
+  if ! docker image inspect devforge-worker:1 >/dev/null 2>&1; then
+    runner/prepare.sh
+  fi
+fi
 (cd frontend && npm ci)
 if test -d backend/.cache/jdk; then export JAVA_HOME="$PWD/backend/.cache/jdk"; fi
 backend/mvnw -DskipTests package
@@ -16,7 +26,7 @@ for _ in {1..90}; do
   kill -0 "$server"
   if curl -fs http://127.0.0.1:8080/actuator/health >/dev/null; then
     cd frontend
-    npm run dev
+    npm run dev -- --strictPort
     exit
   fi
   sleep 1
