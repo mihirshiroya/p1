@@ -1,0 +1,34 @@
+.rv .rv-matrix { overflow: auto; }
+.rv-matrix table { width: 100%; font-size: 13px; border-collapse: collapse; min-width: 650px; }
+.rv-matrix th { background: var(--rv-tint); color: var(--muted); font-weight: 550; }
+.rv-matrix :is(th, td) { padding: 14px 20px; text-align: left; }
+.rv-matrix td { border-top: 1px solid var(--border); }
+.rv-matrix td code { white-space: nowrap; }
+.rv .rv-build-log { padding: 20px; max-height: 64vh; overflow-y: auto; background: #1d1f31; color: #edf1ff; white-space: pre-wrap; line-height: 1.8; }
+.rv .rv-code-layout { display: grid; grid-template-columns: minmax(230px, 27%) minmax(0, 1fr); }
+.rv .rv-files { max-height: 62vh; overflow: auto; border-right: 1px solid var(--border); padding: 12px; }
+.rv-files :is(label, button) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  padding: 10px;
+  border-radius: 6px;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+}
+.rv-files button:hover { background: var(--rv-tint); }
+.rv-files button[aria-pressed=true] { color: var(--rv-accent); background: var(--rv-soft); }
+.rv-files label { margin-bottom: 8px; border: 1px solid var(--border); align-items: center; }
+.rv-files label input { width: 100%; border: none; font-size: 13px; padding: 0; background: transparent; }
+.rv-files button code { overflow-wrap: anywhere; min-width: 0; }
+.rv-code pre { overflow: auto; max-height: 54vh; border-top: 1px solid var(--border); padding: 8px 0; }
+.rv-code pre code { display: block; min-width: 100%; width: max-content; }
+.rv-code pre span { display: block; line-height: 1.7; padding: 0 14px; }
+.rv-code pre .rv-hunk { background: var(--rv-soft); color: var(--rv-accent); }
+@media (max-width: 760px) {
+  .rv .rv-code-layout { grid-template-columns: minmax(0, 1fr); }
+  .rv .rv-files { max-height: 26vh; border-right: 0; border-bottom: 1px solid var(--border); }
+}
