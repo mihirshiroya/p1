@@ -16,12 +16,21 @@ final class Product extends PlanningAgent {
         var data=job.data();
         var previous=data.specs.isEmpty() ? List.of() : data.specs.getLast().stories();
         var feedback=data.decisions.isEmpty() ? "" : data.decisions.getLast().comment();
+        var answered=new LinkedHashMap<String,String>();
+        for (var prior:data.specs) {
+            for (var q:prior.questions()) {
+                if (data.answers.containsKey(q.id())) answered.put(q.text(),data.answers.get(q.id()));
+            }
+        }
         var draft=gateway.generate(job, """
                 Convert this brief into up to 12 testable user stories with IDs US-1, US-2, etc.
                 Each needs a title and one or more observable acceptance criteria. Revise prior stories using
                 feedback and answered questions. Ask only essential unresolved questions (up to five).
+                The build target is a project board with editable cards, optional description field, three
+                status columns and an editor key. Include only implementable stories. If users request
+                incompatible features, ask which work items they would like to manage on a board.
                 """,Map.of("project",job.name(),"brief",job.brief(),"previous",previous,
-                    "feedback",feedback,"answers",data.answers),Draft.class,()->offline(job,feedback));
+                    "feedback",feedback,"answers",answered),Draft.class,()->offline(job,feedback));
         if (draft.questions()==null || draft.questions().size()>5 || draft.questions().stream().anyMatch(q->!text(q,500)))
             throw new Failure("Invalid questions in model response.");
         var questions=draft.questions().stream().map(q->new Question(uid(),q)).toList();
@@ -55,7 +64,22 @@ final class Product extends PlanningAgent {
         var criteria=new ArrayList<>(List.of("The board shows the project title and the approved scope.",
                 "An editor can add a named card to To do. Blank titles are rejected."));
         job.data().answers.values().forEach(a->criteria.add("Display this clarification on the board — "+ModelGateway.redact(a)));
-        if (!feedback.isBlank()) criteria.add("Display this review note on the board — "+ModelGateway.redact(feedback));
+        int regression=brief.indexOf("Include the following regression scenario in the acceptance criteria:");
+        if (regression>=0) {
+            String scenario=brief.substring(regression).strip();
+            for (int i=0;i<Math.min(2400,scenario.length());i+=800)
+                criteria.add(scenario.substring(i,Math.min(scenario.length(),i+800)));
+        }
+        if (!feedback.isBlank() && !job.data().specs.isEmpty()) {
+            // Preserve manual edits when a reviewer returns a draft to Product.
+            var revised=new ArrayList<>(job.data().specs.getLast().stories());
+            var original=revised.getFirst();
+            var amended=new ArrayList<>(original.criteria());
+            if (amended.size()==20) throw new Failure("Edit the story before adding more review notes.");
+            amended.add("Display this review note on the board — "+ModelGateway.redact(feedback));
+            revised.set(0,new Story(original.id(),original.title(),amended));
+            return new Draft(revised,List.of());
+        }
         return new Draft(List.of(
             new Story("US-1","Create cards on the "+job.name()+" board",criteria),
             new Story("US-2","Move a card and keep its progress",List.of(
