@@ -1,1 +1,134 @@
-export default function App() { return <h1>DevForge AI</h1> }
+import {useState,useEffect, type ReactNode} from 'react'
+import {Link,NavLink,useNavigate,useMatch,useLocation} from 'react-router-dom'
+import {useQueryClient} from '@tanstack/react-query'
+import { Activity,ArrowUpDown,Archive,Box,Boxes,BriefcaseBusiness,CalendarDays,ChevronDown,ChevronRight,ChevronsUpDown,CircleHelp,Clock3,Ellipsis,FileText,Folder,FolderKanban,FolderOpen,Grid2x2,Layers,List,Menu,PanelLeft,Plus,Search,Settings2,Wallet,WalletCards,X } from 'lucide-react'
+import { useData, ago, money, type Project,type Me } from './projects'
+import {Modal,ProjectForm,Settings} from './ProjectForm'
+import OverviewArt from './OverviewArt'
+import './style.css'
+
+const logos=[Layers,WalletCards,Box,Activity,FileText,CalendarDays]
+function Logo({p}:{p:Project}){
+  const n=p.id.startsWith('example-')?Number(p.id.slice(-1))-1:p.name.charCodeAt(0)%6
+  const Icon=logos[n]||Folder
+  return <span className={'tile tile'+n}><Icon/></span>
+}
+
+function Overlay({open,children,close}:{open:boolean,children:ReactNode,close:()=>void}){
+  return open?<><button className="curtain" aria-label="Dismiss menu" onClick={close}/><div className="popup card" onClick={close}>{children}</div></>:null
+}
+
+export default function App(){
+  const nav=useNavigate(), location=useLocation(), query=useQueryClient()
+  const [modal,setModal]=useState(''),[mini,setMini]=useState(false),[drawer,setDrawer]=useState(false)
+  const [workspace,setWorkspace]=useState(localStorage.getItem('workspace')||'All projects')
+  const [menu,setMenu]=useState(false)
+  const projects=useData<Project[]>('/projects'), me=useData<Me>('/me')
+  const match=useMatch('/projects/:id/:section?')
+  const all=projects.data||[], shown=all.filter(p=>workspace==='All projects'||p.id.startsWith('example-')===(workspace==='Examples'))
+  const p=all.find(p=>p.id===match?.params.id)
+  const section=match?.params.section||'settings'
+  const close=()=>setModal('')
+  const refresh=()=>{void query.invalidateQueries()}
+  function choose(s:string){setWorkspace(s);localStorage.setItem('workspace',s);nav('/')}
+  useEffect(()=>{setDrawer(false);setMenu(false);window.scrollTo(0,0)},[location.pathname])
+  useEffect(()=>{
+    function key(e:KeyboardEvent){if(e.key==='Escape'){setDrawer(false);setMenu(false)}}
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[])
+  const archived=location.pathname==='/archive'
+  const title=archived?'Archived':location.pathname==='/settings'?'Settings':'Projects'
+  return <div className={'shell '+(mini?'mini ':'')+(drawer?'drawer':'')}>
+    {drawer&&<button className="dimmer" aria-label="Dismiss sidebar" onClick={()=>setDrawer(false)}/>}
+    <aside className="rail">
+      <Link className="brand" to="/"><img src="/forge.svg" alt=""/>DevForge <b>AI</b></Link>
+      <div className="relative">
+        <button className="workspace" onClick={()=>setMenu(!menu)}><span className="workspace-mark"><BriefcaseBusiness size={16}/></span>{workspace==='All projects'?'My workspace':workspace}<ChevronsUpDown size={15}/></button>
+        <Overlay open={menu} close={()=>setMenu(false)}>{['All projects','My projects','Examples'].map(s=><button key={s} onClick={()=>choose(s)}>{s}</button>)}</Overlay>
+      </div>
+      <div className="sidelabel">Workspace</div>
+      <nav>
+        <NavLink to="/" className={({isActive})=>isActive||p?'active':''}><FolderKanban/>Projects</NavLink>
+        <NavLink to="/archive"><Archive/>Archived</NavLink>
+      </nav>
+      <div className="sidelabel">Recent projects</div>
+      <nav className="recent">{shown.filter(q=>!q.archived).slice(0,4).map(q=><Link to={'/projects/'+q.id} key={q.id}><Logo p={q}/>{q.name}</Link>)}</nav>
+      <nav className="foot">
+        <NavLink to="/settings"><Settings2/>Settings</NavLink>
+        <button onClick={()=>setModal('help')}><CircleHelp/>Help & support</button>
+      </nav>
+      <Link className="profile row" to="/settings"><span className="avatar">{me.data?.local?'AM':me.data?.email.slice(0,2).toUpperCase()}</span><div><strong>{me.data?.local?'Alex Morgan':me.data?.email.split('@')[0]}</strong><small>{me.data?.email}</small></div><ChevronRight size={16}/></Link>
+    </aside>
+    <div className="page">
+      <header className="top">
+        <button className="icon desk" aria-label="Toggle sidebar" onClick={()=>setMini(!mini)}><PanelLeft/></button>
+        <button className="icon mobile" aria-label="Open navigation" onClick={()=>setDrawer(true)}><Menu/></button>
+        <i/>
+        <Link to="/">Workspace</Link><ChevronRight/><Link className={p?'':'current'} to={p?'/':location.pathname}>{title}</Link>
+        {p&&<><ChevronRight/><strong>{p.name}</strong></>}
+        <div className="push"/>
+        <button className="btn primary" onClick={()=>setModal('create')}><Plus/>New project</button>
+      </header>
+      <main>
+        {projects.error?<div role="alert">{projects.error.message} <button onClick={refresh}>Retry</button></div>:!projects.data?<p>Loading workspace…</p>:
+        match&&!p?<p>Project not found. <Link to="/">View projects</Link></p>:p?
+        <>
+          <div className="row heading"><Logo p={p}/><h1>{p.name}</h1></div>
+          {section==='settings'&&<Settings key={p.id} p={p} refresh={refresh}/>}
+        </>:title==='Settings'?<Preferences me={me.data}/>:<Gallery projects={shown.filter(p=>p.archived===archived)} archived={archived} create={()=>setModal('create')}/>}
+      </main>
+    </div>
+    {modal==='create'&&<Modal title="New project" close={close}>
+      <ProjectForm close={close} done={q=>{query.setQueryData<Project[]>(['/projects'],v=>[q,...(v||[])]);if(workspace==='Examples')choose('My projects');refresh();close();nav('/projects/'+q.id)}}/>
+    </Modal>}
+    {modal==='help'&&<Modal title="Using DevForge" close={close}><div className="help">
+      <h3>1. Describe your project</h3><p>Write a brief with goals and constraints. Set the spending limit for all runs.</p>
+      <h3>2. Review both plans</h3><p>Start a run and answer any questions. Review the requirements, then approve the design before coding begins.</p>
+      <h3>3. Inspect the output</h3><p>Follow agent activity in the monitor. Check the code and evidence before opening a healthy staging preview.</p>
+    </div></Modal>}
+  </div>
+}
+function Preferences({me}:{me?:Me}){
+  return <><h1>Settings</h1><section className="card pad"><h2>Workspace</h2>
+    <p>{me?.email} · {me?.local?'Local development account':'Verified OIDC account'}</p>
+    <hr/><h3>Planning model</h3><p>{me?.model}</p><p>Provider and credentials are managed by the server. Local templates use simulated costs.</p>
+    <hr/><h3>Members & budgets</h3><p>Open a project’s settings to manage access and spending limits.</p><Link to="/" className="btn">View projects</Link>
+  </section></>
+}
+
+function Gallery({projects,archived,create}:{projects:Project[],archived:boolean,create:()=>void}){
+  const [filter,setFilter]=useState(''),[sort,setSort]=useState('Recent'),[list,setList]=useState(false),[menu,setMenu]=useState('')
+  const items=projects.filter(p=>(p.name+' '+p.brief).toLowerCase().includes(filter.toLowerCase()))
+    .sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Budget'?b.budgetCents-a.budgetCents:b.createdAt.localeCompare(a.createdAt))
+  return <>
+    <h1>{archived?'Archived projects':'Projects'}</h1>
+    <div className="summary">
+      <OverviewArt/>
+      <div><span><FolderOpen/>Total projects</span><strong>{projects.length}</strong></div>
+      <div><span><Boxes/>Templates</span><strong>1</strong></div>
+      <div><span><Wallet/>Total budget</span><strong>{money(projects.reduce((t,p)=>t+p.budgetCents,0))}</strong></div>
+    </div>
+    <div className="tools row">
+      <label className="field search"><Search/><input type="search" aria-label="Search projects" placeholder="Search projects..." value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+      <div className="push"/>
+      <label className="picker"><ArrowUpDown/><select aria-label="Sort by" value={sort} onChange={e=>setSort(e.target.value)}><option value="Recent">Last updated</option><option>Name</option><option>Budget</option></select><ChevronDown/></label>
+      <div className="switch row">{[Grid2x2,List].map((Icon,i)=><button key={i} aria-pressed={!!i===list} aria-label={i?'List view':'Grid view'} onClick={()=>setList(!!i)}><Icon/></button>)}</div>
+    </div>
+    <div className={'projects '+(list?'list':'')}>
+      {items.map(p=><article className="card project" key={p.id}>
+        <div className="row project-head"><Logo p={p}/><h2><Link to={'/projects/'+p.id}>{p.name}</Link></h2><div className="push"/>
+          <div className="relative">
+            <button className="icon" aria-label={'Options for '+p.name} onClick={()=>setMenu(p.id)}><Ellipsis/></button>
+            <Overlay open={menu===p.id} close={()=>setMenu('')}><Link to={'/projects/'+p.id}>Open project</Link><Link to={'/projects/'+p.id+'/settings'}>Project settings</Link></Overlay>
+          </div>
+        </div>
+        <p className="desc">{p.brief}</p>
+        <div className="row project-meta"><span className="badge">{archived?'Archived':'Draft'}</span><div className="push"/><Clock3/>{ago(p.createdAt)}</div>
+        <div className="budget"><div className="row between"><span>Budget</span><span><b>$0</b> / {money(p.budgetCents)}</span></div><progress value={0} max={p.budgetCents}/></div>
+      </article>)}
+    </div>
+    {!items.length&&<div className="card empty"><Folder size={32}/><h2>{filter?'No matching projects':archived?'Nothing archived':'No projects yet'}</h2>
+      {filter?<button className="btn" onClick={()=>setFilter('')}>Clear search</button>:!archived&&<button className="btn primary" onClick={create}>New project</button>}</div>}
+  </>
+}
