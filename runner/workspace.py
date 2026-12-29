@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tempfile
 
+from parallel import assemble
+
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / ".devforge"
 SECRET = re.compile(
@@ -106,16 +108,7 @@ def generate(job, path):
             (src / "criteria.json").write_text(json.dumps(json.loads(scope)["stories"], indent=2))
             qa = commit(src, "Lock approved criteria, JUnit and browser tests")
 
-            # Developer is a template expander, never a free-form shell.
-            for source in (ROOT / "developer").rglob("*"):
-                if source.is_dir():
-                    continue
-                relative = source.relative_to(ROOT / "developer")
-                target = src / relative
-                if not (relative.is_relative_to("src/main") or str(relative) == "web.jsx") or target.exists():
-                    raise ValueError("Protected path")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+            assemble(ROOT / "developer",src)
             (src / "project.json").write_text(json.dumps(project,indent=2))
             head = commit(src, "Implement the reviewed project board")
             if git(src, "diff", qa, head, "--", "src/test", "browser.cjs", "criteria.json",
