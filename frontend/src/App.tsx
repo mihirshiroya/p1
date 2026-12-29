@@ -1,3 +1,6 @@
+import {ProjectView,History,pending,Badge,statuses} from './Monitor'
+import type {Run} from './runTypes'
+import { GitBranch, CircleCheck, Filter, Bell } from 'lucide-react'
 import {useState,useEffect, type ReactNode} from 'react'
 import {Link,NavLink,useNavigate,useMatch,useLocation} from 'react-router-dom'
 import {useQueryClient} from '@tanstack/react-query'
@@ -24,10 +27,11 @@ export default function App(){
   const [workspace,setWorkspace]=useState(localStorage.getItem('workspace')||'All projects')
   const [menu,setMenu]=useState(false)
   const projects=useData<Project[]>('/projects'), me=useData<Me>('/me')
+  const runData=useData<Run[]>('/runs',true)
   const match=useMatch('/projects/:id/:section?')
   const all=projects.data||[], shown=all.filter(p=>workspace==='All projects'||p.id.startsWith('example-')===(workspace==='Examples'))
   const p=all.find(p=>p.id===match?.params.id)
-  const section=match?.params.section||'settings'
+  const section=match?.params.section||'monitor'
   const close=()=>setModal('')
   const refresh=()=>{void query.invalidateQueries()}
   function choose(s:string){setWorkspace(s);localStorage.setItem('workspace',s);nav('/')}
@@ -38,7 +42,9 @@ export default function App(){
     return ()=>window.removeEventListener('keydown',key)
   },[])
   const archived=location.pathname==='/archive'
-  const title=archived?'Archived':location.pathname==='/settings'?'Settings':'Projects'
+  const runs=(runData.data||[]).filter(r=>shown.some(project=>project.id===r.projectId))
+  const inbox=runs.filter(pending)
+  const title=location.pathname==='/runs'?'Runs':location.pathname==='/approvals'?'Approvals':archived?'Archived':location.pathname==='/settings'?'Settings':'Projects'
   return <div className={'shell '+(mini?'mini ':'')+(drawer?'drawer':'')}>
     {drawer&&<button className="dimmer" aria-label="Dismiss sidebar" onClick={()=>setDrawer(false)}/>}
     <aside className="rail">
@@ -50,6 +56,8 @@ export default function App(){
       <div className="sidelabel">Workspace</div>
       <nav>
         <NavLink to="/" className={({isActive})=>isActive||p?'active':''}><FolderKanban/>Projects</NavLink>
+        <NavLink to="/runs"><GitBranch/>Runs</NavLink>
+        <NavLink to="/approvals"><CircleCheck/>Approvals{inbox.length>0&&<b className="count">{inbox.length}</b>}</NavLink>
         <NavLink to="/archive"><Archive/>Archived</NavLink>
       </nav>
       <div className="sidelabel">Recent projects</div>
@@ -68,6 +76,7 @@ export default function App(){
         <Link to="/">Workspace</Link><ChevronRight/><Link className={p?'':'current'} to={p?'/':location.pathname}>{title}</Link>
         {p&&<><ChevronRight/><strong>{p.name}</strong></>}
         <div className="push"/>
+        <Link className="icon notify" to="/approvals" aria-label="Review inbox"><Bell/>{inbox.length>0&&<i/>}</Link>
         <button className="btn primary" onClick={()=>setModal('create')}><Plus/>New project</button>
       </header>
       <main>
@@ -75,8 +84,8 @@ export default function App(){
         match&&!p?<p>Project not found. <Link to="/">View projects</Link></p>:p?
         <>
           <div className="row heading"><Logo p={p}/><h1>{p.name}</h1></div>
-          {section==='settings'&&<Settings key={p.id} p={p} refresh={refresh}/>}
-        </>:title==='Settings'?<Preferences me={me.data}/>:<Gallery projects={shown.filter(p=>p.archived===archived)} archived={archived} create={()=>setModal('create')}/>}
+          {runData.data?<ProjectView key={p.id} p={p} section={section} runs={runData.data.filter(r=>r.projectId===p.id)} refresh={refresh}/>:<p>{runData.error?.message||'Loading runs…'}</p>}
+        </>:title==='Runs'||title==='Approvals'?<History title={title} runs={title==='Runs'?runs:inbox}/>:title==='Settings'?<Preferences me={me.data}/>:<Gallery key={title} runs={runs} projects={shown.filter(p=>p.archived===archived)} archived={archived} create={()=>setModal('create')}/>}
       </main>
     </div>
     {modal==='create'&&<Modal title="New project" close={close}>
@@ -97,21 +106,25 @@ function Preferences({me}:{me?:Me}){
   </section></>
 }
 
-function Gallery({projects,archived,create}:{projects:Project[],archived:boolean,create:()=>void}){
+function Gallery({runs,projects,archived,create}:{runs:Run[],projects:Project[],archived:boolean,create:()=>void}){
   const [filter,setFilter]=useState(''),[sort,setSort]=useState('Recent'),[list,setList]=useState(false),[menu,setMenu]=useState('')
-  const items=projects.filter(p=>(p.name+' '+p.brief).toLowerCase().includes(filter.toLowerCase()))
-    .sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Budget'?b.budgetCents-a.budgetCents:b.createdAt.localeCompare(a.createdAt))
+  const [status,setStatus]=useState('')
+  const current=(p:Project)=>runs.find(r=>r.projectId===p.id)
+  const updated=(p:Project)=>current(p)?.updatedAt||p.createdAt
+  const items=projects.filter(p=>!status||(current(p)?.status||'NONE')===status).filter(p=>(p.name+' '+p.brief).toLowerCase().includes(filter.toLowerCase()))
+    .sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Budget'?b.budgetCents-a.budgetCents:updated(b).localeCompare(updated(a)))
   return <>
     <h1>{archived?'Archived projects':'Projects'}</h1>
     <div className="summary">
       <OverviewArt/>
       <div><span><FolderOpen/>Total projects</span><strong>{projects.length}</strong></div>
-      <div><span><Boxes/>Templates</span><strong>1</strong></div>
+      <div><span><Activity/>Active runs</span><strong>{runs.filter(r=>projects.some(p=>r.projectId===p.id)&&!['DELIVERED','PAUSED','BUDGET_STOPPED','FAILED','CANCELLED'].includes(r.status)).length}</strong></div>
       <div><span><Wallet/>Total budget</span><strong>{money(projects.reduce((t,p)=>t+p.budgetCents,0))}</strong></div>
     </div>
     <div className="tools row">
       <label className="field search"><Search/><input type="search" aria-label="Search projects" placeholder="Search projects..." value={filter} onChange={e=>setFilter(e.target.value)}/></label>
       <div className="push"/>
+      <label className="picker"><Filter/><select aria-label="Filter by status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option><option value="NONE">Draft</option>{Object.entries(statuses).map(([key,val])=><option key={key} value={key}>{val}</option>)}</select><ChevronDown/></label>
       <label className="picker"><ArrowUpDown/><select aria-label="Sort by" value={sort} onChange={e=>setSort(e.target.value)}><option value="Recent">Last updated</option><option>Name</option><option>Budget</option></select><ChevronDown/></label>
       <div className="switch row">{[Grid2x2,List].map((Icon,i)=><button key={i} aria-pressed={!!i===list} aria-label={i?'List view':'Grid view'} onClick={()=>setList(!!i)}><Icon/></button>)}</div>
     </div>
@@ -124,11 +137,11 @@ function Gallery({projects,archived,create}:{projects:Project[],archived:boolean
           </div>
         </div>
         <p className="desc">{p.brief}</p>
-        <div className="row project-meta"><span className="badge">{archived?'Archived':'Draft'}</span><div className="push"/><Clock3/>{ago(p.createdAt)}</div>
-        <div className="budget"><div className="row between"><span>Budget</span><span><b>$0</b> / {money(p.budgetCents)}</span></div><progress value={0} max={p.budgetCents}/></div>
+        <div className="row project-meta">{archived?<span className="badge">Archived</span>:<Badge run={current(p)}/>}<div className="push"/><Clock3/>{ago(updated(p))}</div>
+        <div className="budget"><div className="row between"><span>Budget</span><span><b>{money(current(p)?.projectSpentCents||0)}</b> / {money(p.budgetCents)}</span></div><progress value={current(p)?.projectSpentCents||0} max={p.budgetCents}/></div>
       </article>)}
     </div>
-    {!items.length&&<div className="card empty"><Folder size={32}/><h2>{filter?'No matching projects':archived?'Nothing archived':'No projects yet'}</h2>
-      {filter?<button className="btn" onClick={()=>setFilter('')}>Clear search</button>:!archived&&<button className="btn primary" onClick={create}>New project</button>}</div>}
+    {!items.length&&<div className="card empty"><Folder size={32}/><h2>{filter||status?'No matching projects':archived?'Nothing archived':'No projects yet'}</h2>
+      {filter||status?<button className="btn" onClick={()=>{setFilter('');setStatus('')}}>Clear filters</button>:!archived&&<button className="btn primary" onClick={create}>New project</button>}</div>}
   </>
 }

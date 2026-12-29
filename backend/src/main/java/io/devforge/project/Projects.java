@@ -58,7 +58,9 @@ public class Projects {
         return get(id);
     }
 
-    private long spent(String id) { return 0; }
+    private long spent(String id) {
+        return db.queryForObject("select coalesce(sum(spent_cents),0) from runs where project_id=?", Long.class,id);
+    }
 
     @GetMapping("/projects/{id}/members")
     List<Member> members(@PathVariable String id) {
