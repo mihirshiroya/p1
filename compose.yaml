@@ -1,0 +1,38 @@
+name: devforge
+services:
+  postgres:
+    image: postgres:18.1
+    environment:
+      POSTGRES_DB: devforge
+      POSTGRES_USER: devforge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-devforge-local}
+    volumes: [database:/var/lib/postgresql]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devforge"]
+      interval: 3s
+      retries: 20
+  keycloak:
+    profiles: [infra]
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: start-dev
+    ports: ["127.0.0.1:8180:8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_PASSWORD:-local-admin}
+  temporal:
+    profiles: [infra]
+    image: temporalio/temporal:1.5.1
+    command: server start-dev --ip 0.0.0.0 --db-filename /data/temporal.db
+    ports: ["127.0.0.1:7233:7233", "127.0.0.1:8233:8233"]
+    volumes: [temporal:/data]
+  storage:
+    profiles: [infra]
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data
+    ports: ["127.0.0.1:9000:9000"]
+    volumes: [artifacts:/data]
+volumes:
+  database:
+  temporal:
+  artifacts:

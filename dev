@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export npm_config_cache="${npm_config_cache:-$PWD/frontend/.cache/npm}"
+if [[ ${1:-} == --postgres ]]; then
+  docker compose up -d --wait postgres
+  export DB_URL=jdbc:postgresql://127.0.0.1:5432/devforge DB_PASSWORD="${DB_PASSWORD:-devforge-local}"
+fi
+(cd frontend && npm ci)
+if test -d backend/.cache/jdk; then export JAVA_HOME="$PWD/backend/.cache/jdk"; fi
+backend/mvnw -DskipTests package
+(cd backend && exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar target/devforge-0.1.0.jar) &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for _ in {1..90}; do
+  kill -0 "$server"
+  if curl -fs http://127.0.0.1:8080/actuator/health >/dev/null; then
+    cd frontend
+    npm run dev
+    exit
+  fi
+  sleep 1
+done
+echo "API did not become healthy" >&2; exit 1

@@ -1,0 +1,14 @@
+**/node_modules/
+**/target/
+**/dist/
+**/.data/
+**/.cache/
+.env
+.env.*
+!.env.example
+.idea/
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/
+.DS_Store

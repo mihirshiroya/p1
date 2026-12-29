@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if test -d .cache/jdk; then export JAVA_HOME="$PWD/.cache/jdk"; fi
+version=3.9.12
+dir="${MAVEN_USER_HOME:-$PWD/.cache}"
+home="$dir/apache-maven-$version"
+if [ ! -x "$home/bin/mvn" ]; then
+  mkdir -p "$dir"
+  file="apache-maven-$version-bin.tar.gz"
+  curl -fLsS "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$version/$file" -o "$dir/$file"
+  echo "0a1be79f02466533fc1a80abbef8796e4f737c46c6574ede5658b110899942a94db634477dfd3745501c80aef9aac0d4f841d38574373f7e2d24cce89d694f70  $dir/$file" | sha512sum -c -
+  tar xzf "$dir/$file" -C "$dir"
+fi
+if test -f .cache/settings.xml; then set -- -s .cache/settings.xml -Djavax.net.ssl.trustStore="$PWD/.cache/cacerts" "$@"; fi
+exec "$home/bin/mvn" -Dmaven.repo.local="$dir/repository" -B -ntp "$@"
