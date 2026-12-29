@@ -63,6 +63,7 @@ public class RunStore {
         var project = access.require(projectId, "OWNER", "MAINTAINER");
         var existing = db.queryForList("select id from runs where project_id=? and request_key=?",String.class,projectId,key);
         if (!existing.isEmpty()) return existing.getFirst();
+        io.devforge.team.Team.enforceQuota(db,projectId);
         check(!project.archived(), "Project archived");
         check(project.budgetCents()>0, "Set a project budget before starting a run");
         String id = uid(), at = now();

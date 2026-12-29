@@ -23,13 +23,17 @@ class Security {
         if (!local) http.oauth2Login(o -> o.defaultSuccessUrl("/",true));
         // Only same-origin JS can supply this header. Never enable credentialed cross-origin requests.
         http.csrf(c -> c.ignoringRequestMatchers("/api/**"))
-            .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health","/error").permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health","/error","/api/v1/token/project").permitAll().anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex) -> res.sendError(401)))
             .addFilterBefore(new OncePerRequestFilter() {
+                @Override protected boolean shouldNotFilterAsyncDispatch() { return false; }
                 @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
                         throws ServletException, IOException {
                     if (!List.of("GET","HEAD","OPTIONS").contains(req.getMethod()) &&
                         !"dashboard".equals(req.getHeader("X-DevForge"))) {
+                        res.sendError(403); return;
+                    }
+                    if (req.getHeader("Authorization")!=null && !req.getRequestURI().equals("/api/v1/token/project")) {
                         res.sendError(403); return;
                     }
                     var ctx = SecurityContextHolder.getContext();

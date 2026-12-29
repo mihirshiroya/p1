@@ -23,7 +23,7 @@ public class ModelGateway {
             "(?i)\\b(?:api[_-]?key|password|secret|token)[\"']?\\s*[:=]\\s*([\"'])[^\\r\\n]*?\\1");
     private static final Pattern SENSITIVE=Pattern.compile(
             "(?i)\\b(?:bearer\\s+|(?:api[_-]?key|password|secret|token)\\s*[:=]\\s*)[^\\s,;]+|"+
-            "\\b(?:sk-|ghp_|github_pat_|AKIA)[A-Za-z0-9_-]{10,}|(?s:-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----)");
+            "\\b(?:dfp_|sk-|ghp_|github_pat_|AKIA)[A-Za-z0-9_-]{10,}|(?s:-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----)");
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final JsonMapper json;
     private final String url, name, key;

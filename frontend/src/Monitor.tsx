@@ -1,3 +1,5 @@
+import Team from './Team'
+import Production from './Production'
 import Import from './Import'
 import Operations from './reviews/Operations'
 import Releases from './reviews/Releases'
@@ -84,12 +86,12 @@ export function ProjectView({p,runs,section,refresh}:{p:Project,runs:Run[],secti
     {cancel&&<Modal close={()=>setCancel(false)} title="Cancel this run?"><p>This stops future steps. The history and any spending so far will remain.</p><button className="btn danger" disabled={busy} onClick={()=>action('cancel')}>Confirm cancellation</button></Modal>}
     {err&&<p role="alert">{err}</p>}
     <nav className="tabs">{tabs.map(([path,label,Icon])=><Link key={path} className={path===section?'selected':''} to={link(path)}><Icon size={16}/>{label}</Link>)}</nav>
-    {section==='settings'?<><Settings p={p} refresh={refresh}/><Import p={p} refresh={refresh}/></>:!run?<section className="card pad">
+    {section==='settings'?<><Settings p={p} refresh={refresh}/><Import p={p} refresh={refresh}/><Team p={p} refresh={refresh}/></>:!run?<section className="card pad">
       <h2>Project brief</h2><p style={{whiteSpace:'pre-wrap'}}>{p.brief}</p><p>{p.stack} · {money(p.budgetCents)} limit</p>
       <hr/><h3>{p.archived?'This project is archived':'Ready for planning'}</h3>
       <p>Starting a run sends this brief to the Product agent. You review the requirements and design before building. The local generator supports a task board with editor and viewer roles.</p>
       <Link className="btn" to={link('settings')}>Edit project</Link>
-    </section>:section==='requirements'?<Requirements key={run.id} run={run} refresh={refresh} />:section==='design'?<Design key={run.id} run={run} refresh={refresh} />:section==='evidence'?<Evidence key={run.id} run={run} refresh={refresh} />:section==='releases'?<Releases key={run.id} run={run} refresh={refresh} runs={runs} />:section==='operations'?<Operations key={run.id} run={run} refresh={refresh} runs={runs} />:<Monitor run={run}/>}
+    </section>:section==='requirements'?<Requirements key={run.id} run={run} refresh={refresh} />:section==='design'?<Design key={run.id} run={run} refresh={refresh} />:section==='evidence'?<Evidence key={run.id} run={run} refresh={refresh} />:section==='releases'?<><Releases key={run.id} run={run} refresh={refresh} runs={runs} /><Production run={run} refresh={refresh}/></>:section==='operations'?<Operations key={run.id} run={run} refresh={refresh} runs={runs} />:<Monitor run={run}/>}
   </>
 }
 
