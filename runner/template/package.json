@@ -1,0 +1,7 @@
+{
+  "name":"board",
+  "private":true,
+  "scripts":{"build":"esbuild web.jsx --bundle --minify --outfile=src/main/resources/static/app.js", "test":"node browser.cjs"},
+  "dependencies":{"react":"19.3.1", "react-dom":"19.3.1"},
+  "devDependencies":{"esbuild":"0.28.2", "playwright-core":"1.66.1", "@sparticuz/chromium":"158.0.1"}
+}
