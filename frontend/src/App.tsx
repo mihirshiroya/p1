@@ -1,3 +1,5 @@
+import Dashboard from './Dashboard'
+import { ChevronsLeft, Zap, ShieldCheck, CodeXml, Database, CircleCheck as Verified } from 'lucide-react'
 import Usage from './Usage'
 import { ProjectView, History, pending, Badge, statuses } from './Monitor'
 import type { Run } from './runTypes'
@@ -11,11 +13,9 @@ import {
   Archive,
   Box,
   ChartNoAxesCombined,
-  BriefcaseBusiness,
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  ChevronsUpDown,
   CircleHelp,
   Clock3,
   Ellipsis,
@@ -36,8 +36,8 @@ import {
 } from 'lucide-react'
 import { useData, ago, money, type Project, type Me } from './projects'
 import { Modal, ProjectForm } from './ProjectForm'
-import OverviewArt from './OverviewArt'
 import './style.css'
+import './workspace.css'
 
 const logos = [Layers, WalletCards, Box, Activity, FileText, CalendarDays]
 function Logo({ p }: { p: Project }) {
@@ -70,6 +70,7 @@ export default function App() {
     [drawer, setDrawer] = useState(false)
   const [workspace, setWorkspace] = useState(localStorage.getItem('workspace') || 'All projects')
   const [menu, setMenu] = useState(false)
+  const [term, setTerm] = useState('')
   const projects = useData<Project[]>('/projects'),
     me = useData<Me>('/me')
   const runData = useData<Run[]>('/runs', true)
@@ -96,6 +97,11 @@ export default function App() {
   }, [location.pathname])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setTerm('')
+        setModal('search')
+      }
       if (e.key === 'Escape') {
         setDrawer(false)
         setMenu(false)
@@ -114,17 +120,19 @@ export default function App() {
       return modified(b).localeCompare(modified(a))
     })
   const title =
-    location.pathname === '/usage'
-      ? 'Usage'
-      : location.pathname === '/runs'
-        ? 'Runs'
-        : location.pathname === '/approvals'
-          ? 'Approvals'
-          : archived
-            ? 'Archived'
-            : location.pathname === '/settings'
-              ? 'Settings'
-              : 'Projects'
+    location.pathname === '/'
+      ? 'Overview'
+      : location.pathname === '/usage'
+        ? 'Usage'
+        : location.pathname === '/runs'
+          ? 'Runs'
+          : location.pathname === '/approvals'
+            ? 'Approvals'
+            : archived
+              ? 'Archived'
+              : location.pathname === '/settings'
+                ? 'Settings'
+                : 'Projects'
   useEffect(() => {
     document.title = (p ? p.name + ' · ' + section : title) + ' | DevForge AI'
   }, [title, p, section])
@@ -134,29 +142,22 @@ export default function App() {
         <button className="dimmer" aria-label="Dismiss sidebar" onClick={() => setDrawer(false)} />
       )}
       <aside className="rail">
-        <Link className="brand" to="/">
-          <img src="/forge.svg" alt="" />
-          DevForge <b>AI</b>
-        </Link>
-        <div className="relative">
-          <button className="workspace" onClick={() => setMenu(!menu)}>
-            <span className="workspace-mark">
-              <BriefcaseBusiness size={16} />
-            </span>
-            {workspace === 'All projects' ? 'My workspace' : workspace}
-            <ChevronsUpDown size={15} />
+        <div className="row between identity">
+          <Link className="brand" to="/">
+            <img src="/forge.svg" alt="" />
+            DevForge
+          </Link>
+          <button className="icon desk" aria-label="Collapse sidebar" onClick={() => setMini(true)}>
+            <ChevronsLeft />
           </button>
-          <Overlay open={menu} close={() => setMenu(false)}>
-            {['All projects', 'My projects', 'Examples'].map((s) => (
-              <button key={s} onClick={() => choose(s)}>
-                {s}
-              </button>
-            ))}
-          </Overlay>
         </div>
         <div className="sidelabel">Workspace</div>
         <nav>
-          <NavLink to="/" className={({ isActive }) => (isActive || p ? 'active' : '')}>
+          <NavLink to="/">
+            <Grid2x2 />
+            Overview
+          </NavLink>
+          <NavLink to="/projects">
             <FolderKanban />
             Projects
           </NavLink>
@@ -177,16 +178,9 @@ export default function App() {
             Archived
           </NavLink>
         </nav>
-        <div className="sidelabel">Recent projects</div>
-        <nav className="recent">
-          {recent.slice(0, 4).map((q) => (
-            <Link to={'/projects/' + q.id} key={q.id}>
-              <Logo p={q} />
-              {q.name}
-            </Link>
-          ))}
-        </nav>
-        <nav className="foot">
+        <div className="sidelabel">Manage</div>
+        <nav>
+          {' '}
           <NavLink to="/settings">
             <Settings2 />
             Settings
@@ -196,29 +190,51 @@ export default function App() {
             Help & support
           </button>
         </nav>
-        <Link className="profile row" to="/settings">
-          <span className="avatar">
-            {me.data?.local ? 'AM' : me.data?.email.slice(0, 2).toUpperCase()}
-          </span>
-          <div>
-            <strong>{me.data?.local ? 'Alex Morgan' : me.data?.email.split('@')[0]}</strong>
-            <small>{me.data?.email}</small>
+        <div className="launch">
+          <Link to={recent.length ? '/projects/' + recent[0].id : '/projects'} className="sample">
+            <div className="row">
+              <ShieldCheck />
+              <div>
+                {recent[0]?.name || 'DevForge'}
+                <small>{recent.length ? 'Recent project' : 'Project stack'}</small>
+              </div>
+            </div>
+            <span>
+              <CodeXml />
+              React · Spring Boot
+            </span>
+            <span>
+              <Database />
+              PostgreSQL
+            </span>
+            <span>
+              <Verified />
+              Approval gates
+            </span>
+          </Link>
+          <div className="start">
+            Build a new project
+            <br />
+            with AI agents
+            <button onClick={() => setModal('create')}>
+              <Zap />
+              Create project
+            </button>
           </div>
-          <ChevronRight size={16} />
-        </Link>
+        </div>
       </aside>
       <div className="page">
         <header className="top">
-          <button className="icon desk" aria-label="Toggle sidebar" onClick={() => setMini(!mini)}>
-            <PanelLeft />
-          </button>
+          {mini && (
+            <button className="icon desk" aria-label="Expand sidebar" onClick={() => setMini(false)}>
+              <PanelLeft />
+            </button>
+          )}
           <button className="icon mobile" aria-label="Open navigation" onClick={() => setDrawer(true)}>
             <Menu />
           </button>
-          <i />
-          <Link to="/">Workspace</Link>
-          <ChevronRight />
-          <Link className={p ? '' : 'current'} to={p ? '/' : location.pathname}>
+          <Link className="current" to={p ? '/projects' : location.pathname}>
+            {' '}
             {title}
           </Link>
           {p && (
@@ -228,16 +244,53 @@ export default function App() {
             </>
           )}
           <div className="push" />
+          <button
+            className="quick row"
+            aria-label="Search projects"
+            onClick={() => {
+              setTerm('')
+              setModal('search')
+            }}
+          >
+            <Search />
+            <span>Search</span>
+            <kbd>⌘ + K</kbd>
+          </button>
+          <div className="relative">
+            <button
+              className="account row"
+              aria-label="Switch workspace"
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              <Menu />
+              {workspace !== 'All projects' && <span>{workspace}</span>}
+              <b>{me.data?.email.slice(0, 2).toUpperCase() || 'AI'}</b>
+            </button>
+            <Overlay open={menu} close={() => setMenu(false)}>
+              {['All projects', 'My projects', 'Examples'].map((s) => (
+                <button key={s} onClick={() => choose(s)}>
+                  {s}
+                  {s === workspace ? ' ✓' : ''}
+                </button>
+              ))}
+              <Link to="/settings">Account settings</Link>
+            </Overlay>
+          </div>
           <Link className="icon notify" to="/approvals" aria-label="Review inbox">
             <Bell />
             {inbox.length > 0 && <i />}
           </Link>
-          <button className="btn primary" onClick={() => setModal('create')}>
+          <button
+            className="icon add"
+            aria-label="New project"
+            title="New project"
+            onClick={() => setModal('create')}
+          >
             <Plus />
-            New project
           </button>
         </header>
-        <main>
+        <main className={title === 'Overview' ? 'home' : ''}>
           {runData.error && (
             <p role="alert">
               Cannot load runs. {runData.error.message} <button onClick={refresh}>Retry</button>
@@ -251,7 +304,7 @@ export default function App() {
             <p>Loading workspace…</p>
           ) : match && !p ? (
             <p>
-              Project not found. <Link to="/">View projects</Link>
+              Project not found. <Link to="/projects">View projects</Link>
             </p>
           ) : p ? (
             <>
@@ -271,6 +324,12 @@ export default function App() {
                 <p>{runData.error?.message || 'Loading runs…'}</p>
               )}
             </>
+          ) : title === 'Overview' ? (
+            <Dashboard
+              projects={recent}
+              runs={runs.filter((r) => recent.some((q) => q.id === r.projectId))}
+              create={() => setModal('create')}
+            />
           ) : title === 'Runs' || title === 'Approvals' ? (
             <History title={title} runs={title === 'Runs' ? runs : inbox} />
           ) : title === 'Usage' ? (
@@ -288,6 +347,31 @@ export default function App() {
           )}
         </main>
       </div>
+      {modal === 'search' && (
+        <Modal title="Search projects" close={close}>
+          <input
+            className="lookup"
+            autoFocus
+            type="search"
+            placeholder="Project name or brief"
+            aria-label="Find project"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
+          <div className="results">
+            {shown
+              .filter((q) => (q.name + ' ' + q.brief).toLowerCase().includes(term.toLowerCase()))
+              .map((q) => (
+                <Link className="row" onClick={close} to={'/projects/' + q.id} key={q.id}>
+                  <Logo p={q} />
+                  {q.name}
+                  {q.archived ? ' (archived)' : ''}
+                </Link>
+              ))}
+            <p>No matching projects</p>
+          </div>
+        </Modal>
+      )}
       {modal === 'create' && (
         <Modal title="New project" close={close}>
           <ProjectForm
@@ -339,7 +423,7 @@ function Preferences({ me }: { me?: Me }) {
         <hr />
         <h3>Members & budgets</h3>
         <p>Open a project’s settings to manage access and spending limits.</p>
-        <Link to="/" className="btn">
+        <Link to="/projects" className="btn">
           View projects
         </Link>
       </section>
@@ -386,7 +470,6 @@ function Gallery({
     <>
       <h1>{archived ? 'Archived projects' : 'Projects'}</h1>
       <div className="summary">
-        <OverviewArt />
         <div>
           <span>
             <FolderOpen />

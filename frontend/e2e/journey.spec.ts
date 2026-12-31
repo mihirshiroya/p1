@@ -12,6 +12,7 @@ test('create, pause, resume, approve both revisions and inspect delivery', async
   await page.goto('/')
   const example = process.env.DEVFORGE_EXAMPLE
   if (example) {
+    await page.goto('/projects')
     await page.locator('.project-head').getByText(example, { exact: true }).first().click()
   } else {
     await page.getByRole('button', { name: 'New project' }).first().click()

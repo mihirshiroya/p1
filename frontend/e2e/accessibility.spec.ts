@@ -5,7 +5,7 @@ for (const width of [390, 1366]) {
   test('dashboard and project creation at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    await page.getByRole('searchbox').waitFor()
+    await page.getByRole('heading', { name: 'Projects' }).waitFor()
     async function check() {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       const results = await new AxeBuilder({ page })

@@ -54,7 +54,7 @@ export const pending = (run: Run) =>
 export function Badge({ run }: { run?: Run }) {
   return <span className={'badge ' + (run?.status || '')}>{run ? statuses[run.status] : 'Draft'}</span>
 }
-function next(run: Run) {
+export function next(run: Run) {
   if (run.status === 'DESIGN_REVIEW') return 'design'
   if (pending(run)) return 'requirements'
   if (run.status === 'DELIVERED') return 'releases'
@@ -71,7 +71,7 @@ export function History({ runs, title }: { runs: Run[]; title: string }) {
           <div className="empty">
             <Radar size={32} />
             <h2>{title === 'Runs' ? 'No runs yet' : 'All caught up'}</h2>
-            <Link className="btn" to="/">
+            <Link className="btn" to="/projects">
               View projects
             </Link>
           </div>
