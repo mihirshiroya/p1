@@ -68,8 +68,7 @@
 .run-list code {
   color: var(--muted);
 }
-.run-controls,
-.callout {
+.run-controls {
   flex-wrap: wrap;
 }
 .run-controls select {
@@ -79,59 +78,6 @@
   display: grid;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr);
-}
-.timeline {
-  display: flex;
-  align-items: center;
-  margin: 22px 0;
-  gap: 10px;
-}
-.timeline > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 480;
-  position: relative;
-}
-.timeline > div:not(:last-child):after {
-  content: '';
-  position: absolute;
-  top: 17px;
-  left: calc(50% + 24px);
-  width: calc(100% - 38px);
-  border-top: 1px dashed #c2c6cb;
-}
-.timeline svg {
-  height: 36px;
-  width: 36px;
-  padding: 10px;
-  background: var(--wash);
-  border-radius: 50%;
-}
-.timeline .complete svg {
-  color: var(--success);
-  background: var(--success-soft);
-}
-.timeline .now {
-  color: var(--primary);
-}
-.timeline .now svg {
-  background: var(--primary);
-  box-shadow: 0 0 0 4px var(--blue-soft);
-  color: white;
-}
-.callout {
-  justify-content: space-between;
-  background: var(--blue-soft);
-  padding: 14px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 510;
-  color: var(--blue-deep);
 }
 .log {
   background: var(--subtle);
@@ -159,14 +105,6 @@
   font-weight: 510;
 }
 @media (max-width: 650px) {
-  .timeline {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    row-gap: 16px;
-  }
-  .timeline > div:after {
-    display: none;
-  }
   .run-controls .push {
     display: none;
   }

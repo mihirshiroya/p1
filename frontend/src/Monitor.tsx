@@ -1,3 +1,4 @@
+import AgentFlow from './AgentFlow'
 import Team from './Team'
 import Production from './Production'
 import Import from './Import'
@@ -13,9 +14,6 @@ import {
   Activity,
   ArrowRight,
   Braces,
-  Check,
-  Circle,
-  CircleGauge,
   FileCheck2,
   Network,
   Pause,
@@ -264,42 +262,12 @@ export function ProjectView({
   )
 }
 
-const agents = ['Product', 'Architect', 'QA', 'Developer', 'Reviewer', 'DevOps']
 function Monitor({ run: r }: { run: Run }) {
   const target = next(r)
   const tasks = r.designs.at(-1)?.tasks
   return (
     <div className="monitor">
-      <div className="card pad">
-        <div className="row between">
-          <h2>Agent timeline</h2>
-          <small>{r.id.slice(0, 8)}</small>
-        </div>
-        <div className="timeline">
-          {agents.map((name, i) => {
-            const active = r.agent === name && r.status !== 'DELIVERED'
-            const done = !active && r.events.some((e) => e.agent === name)
-            return (
-              <div key={name} className={active ? 'now' : done ? 'complete' : ''}>
-                {done ? <Check /> : active ? <CircleGauge /> : <Circle />}
-                {name}
-              </div>
-            )
-          })}
-        </div>
-        <div className="callout row" aria-live="polite">
-          <span>{r.events.at(-1)?.message}</span>
-          {target !== 'monitor' && (
-            <Link
-              className="btn primary"
-              to={'/projects/' + r.projectId + '/' + target + '?run=' + r.id}
-            >
-              View {target}
-              <ArrowRight />
-            </Link>
-          )}
-        </div>
-      </div>
+      <AgentFlow key={r.id} run={r} status={statuses[r.status]} target={target} />
       <div className="columns">
         <section className="card pad">
           <h2>Task board</h2>
@@ -351,7 +319,7 @@ function Monitor({ run: r }: { run: Run }) {
           <p>{r.brief}</p>
         </details>
       </div>
-      <section className="log" tabIndex={0} aria-label="Activity log">
+      <section className="log" id="activity-log" tabIndex={0} aria-label="Activity log">
         <div className="row">
           <Terminal size={17} />
           Activity log
