@@ -1,4 +1,4 @@
-import AgentFlow from './AgentFlow'
+import Logo from './ProjectLogo'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -10,122 +10,80 @@ import {
   Rocket,
   Search,
   ArrowUpDown,
-  Bot,
-  Layers,
-  Database,
-  Boxes,
-  FileCode,
-  CircleCheck,
+  Wallet,
+  ChevronRight,
+  X,
 } from 'lucide-react'
+import { BarChart } from '@openuidev/react-ui/Charts'
+import { IconButton } from '@openuidev/react-ui/IconButton'
+import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@openuidev/react-ui/Table'
+import '@openuidev/react-ui/styles/charts.css'
+import '@openuidev/react-ui/styles/table.css'
+import { Switcher } from './Controls'
+import AgentFlow from './AgentFlow'
 import { Badge, next, pending, statuses } from './Monitor'
 import { ago, money, type Project } from './projects'
 import type { Run } from './runTypes'
+import './overview.css'
 
-const count = (n: number) => String(n).padStart(2, '0')
 const route = (r: Run, section = next(r)) => '/projects/' + r.projectId + '/' + section + '?run=' + r.id
-const icons = [Boxes, FileCode, Database, Layers, Bot]
 
-function ActivityChart({ runs, projects }: { runs: Run[]; projects: Project[] }) {
-  const phases = [['Product'], ['Architect'], ['QA', 'Developer'], ['Reviewer'], ['DevOps']]
-  const totals = [0, 0]
-  const points = runs.length
-    ? phases.map((agents, i) => {
-        runs.forEach((r, j) => {
-          totals[j ? 1 : 0] += r.events.filter((e) => agents.includes(e.agent)).length
-        })
-        return { label: ['Plan', 'Design', 'Build', 'Review', 'Stage'][i], a: totals[0], b: totals[1] }
-      })
-    : projects.slice(0, 5).map((p, i) => {
-        totals[p.id.startsWith('example-') ? 1 : 0] += p.budgetCents / 100
-        return { label: '#' + (i + 1), a: totals[0], b: totals[1] }
-      })
-  const max = Math.max(1, ...points.map((p) => p.a + p.b))
-  const bars = points.map(({ a, b, label }, i) => ({
-    x: 15 + (i * 360) / Math.max(1, points.length - 1),
-    top: 144 - (115 * (a + b)) / max,
-    mid: 144 - (115 * a) / max,
-    label,
-    total: a + b,
+function Workload({ runs }: { runs: Run[] }) {
+  const [metric, setMetric] = useState(0)
+  const events = runs.flatMap((r) => r.events)
+  const costs = runs.flatMap((r) => r.costs ?? [])
+  const field = metric ? 'Calls' : 'Events'
+  const data = ['Product', 'Architect', 'QA', 'Developer', 'Reviewer', 'DevOps'].map((agent) => ({
+    agent,
+    [field]: (metric ? costs : events).filter((e) => e.agent === agent).length,
   }))
+  const total = metric ? costs.length : events.length
   return (
-    <section className="graph">
-      <div className="row between">
-        <h2>{runs.length ? 'Agent events' : 'Cumulative budget'}</h2>
-        <div className="legend">
-          <i />
-          {runs.length ? 'Latest run' : 'Mine'}
-          <i />
-          {runs.length ? 'Other runs' : 'Examples'}
-        </div>
-      </div>
-      {bars.length ? (
-        <svg
-          viewBox="0 0 390 171"
-          role="img"
-          aria-label={
-            runs.length
-              ? 'Cumulative event counts by agent phase'
-              : 'Cumulative budget of recent projects in dollars'
-          }
-        >
-          <defs>
-            {['#2487ed', '#f04437'].map((color, i) => (
-              <linearGradient id={'fill' + i} key={i} x2="0" y2="1">
-                <stop stopColor={i ? '#ff9085' : '#77c1ff'} />
-                <stop offset=".2" stopColor={color} />
-                <stop offset="1" stopColor={i ? '#f65449' : '#409cf7'} />
-              </linearGradient>
-            ))}
-          </defs>
-          {bars.map(({ x, top, mid, label, total }, i) => {
-            const last = bars[i - 1]
-            return (
-              <g key={label}>
-                {last && (
-                  <>
-                    <path
-                      fill="#d6eaff"
-                      d={`M${last.x + 15} ${last.mid + 2} L${x - 15} ${mid + 2} V144 H${last.x + 15}Z`}
-                    />
-                    <path
-                      fill="#ffdbd7"
-                      d={`M${last.x + 15} ${last.top} L${x - 15} ${top} V${mid - 1} L${last.x + 15} ${last.mid - 1}Z`}
-                    />
-                  </>
-                )}
-                <rect
-                  x={x - 14}
-                  y={mid + 1}
-                  width="28"
-                  height={Math.max(0, 143 - mid)}
-                  rx="5"
-                  fill="url(#fill0)"
-                />
-                <rect
-                  x={x - 14}
-                  y={top}
-                  width="28"
-                  height={Math.max(0, mid - top - 1)}
-                  rx="5"
-                  fill="url(#fill1)"
-                />
-                <text x={x} y={top - 6}>
-                  {runs.length ? '' : '$'}
-                  {runs.length ? total : Number(total.toFixed(2))}
-                </text>
-                <text x={x} y="163" fill="#575757">
-                  {label}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
+    <section className="workload">
+      <header>
+        <h2>Agent activity</h2>
+        <Switcher
+          label="Activity metric"
+          selected={metric}
+          change={setMetric}
+          choices={[{ name: 'Events' }, { name: 'Calls' }]}
+        />
+      </header>
+      {total ? (
+        <>
+          <div
+            className="chart-frame"
+            role="img"
+            aria-label={field + ' by agent. ' + data.map((d) => d.agent + ' ' + d[field]).join(', ')}
+          >
+            <BarChart
+              data={data}
+              categoryKey="agent"
+              condensed
+              tickVariant="angled"
+              maxBarWidth={28}
+              height={230}
+              customPalette={['#5870e9']}
+              legend={false}
+              grid
+              internalLine={false}
+              barRadius={4}
+              density="compact"
+            />
+          </div>
+          <Link className="more" to={metric ? '/usage' : '/runs'}>
+            {total} {metric ? 'agent calls' : 'events'} across {runs.length}{' '}
+            {runs.length === 1 ? 'run' : 'runs'}
+            <ArrowUpRight />
+          </Link>
+        </>
       ) : (
-        <p>Create a project to track activity.</p>
+        <p>No {field.toLowerCase()} recorded yet.</p>
       )}
     </section>
   )
 }
+
 export default function Dashboard({
   projects,
   runs,
@@ -146,54 +104,60 @@ export default function Dashboard({
   const drafts = projects.filter((p) => !latest(p))
   const attention = [
     ...inbox,
-    ...runs.filter((r) => ['PAUSED', 'FAILED', 'BUDGET_STOPPED'].includes(r.status)),
+    ...runs.filter(
+      (r) =>
+        ['PAUSED', 'FAILED', 'BUDGET_STOPPED'].includes(r.status) &&
+        projects.some((p) => latest(p)?.id === r.id)
+    ),
   ]
-  const events = runs
-    .flatMap((r) => r.events.map((e) => ({ ...e, r })))
-    .sort((a, b) => b.at.localeCompare(a.at))
+  const groups = [projects, projects.filter((p) => latest(p)), drafts]
+  const visible = groups[tab].filter((p) => p.name.toLowerCase().includes(search?.toLowerCase() || ''))
+  if (alpha) visible.sort((a, b) => a.name.localeCompare(b.name))
+  const spent = runs.reduce((sum, r) => sum + r.spentCents, 0)
+  const budget = projects.reduce((sum, p) => sum + p.budgetCents, 0)
   const metrics = [
     {
       icon: FolderKanban,
       label: 'Projects',
       value: projects.length,
-      info: drafts.length + ' drafts',
-      part: projects.length - drafts.length,
-      total: projects.length,
-      left: 'with runs',
-      right: 'total',
+      sub: drafts.length + ' drafts',
       url: '/projects',
     },
     {
       icon: GitBranch,
       label: 'Agent runs',
       value: runs.length,
-      info: new Set(events.map((e) => e.agent)).size + ' agents used',
-      part: delivered.length,
-      total: runs.length,
-      left: 'delivered',
-      right: 'runs',
+      sub: delivered.length + ' delivered',
       url: '/runs',
     },
     {
       icon: Hourglass,
-      label: 'Pending approvals',
+      label: 'Approvals',
       value: inbox.length,
-      info: inbox.length ? 'Review required' : 'All caught up',
-      part: runs.length - inbox.length,
-      total: runs.length,
-      left: 'clear',
-      right: 'runs',
+      sub: inbox.length ? 'Awaiting review' : 'All caught up',
       url: '/approvals',
     },
+    { icon: Wallet, label: 'Run spend', value: money(spent), sub: 'of ' + money(budget), url: '/usage' },
   ]
-  const groups = [projects, projects.filter((p) => latest(p)), drafts]
-  const visible = groups[tab].filter((p) => p.name.toLowerCase().includes(search?.toLowerCase() || ''))
-  if (alpha) visible.sort((a, b) => a.name.localeCompare(b.name))
-  const alerts = attention.length ? attention : delivered
-  const spent = runs.reduce((sum, r) => sum + r.spentCents, 0)
-  const budget = projects.reduce((sum, p) => sum + p.budgetCents, 0)
+  const events = runs
+    .flatMap((r) => r.events.map((e) => ({ ...e, r })))
+    .sort((a, b) => b.at.localeCompare(a.at))
   return (
     <>
+      <nav className="pulse-strip" aria-label="Workspace totals">
+        {metrics.map(({ icon: Icon, label, value, sub, url }) => (
+          <Link key={label} to={url}>
+            <span>
+              <Icon />
+              {label}
+            </span>
+            <div>
+              <strong>{value}</strong>
+              <small>{sub}</small>
+            </div>
+          </Link>
+        ))}
+      </nav>
       <AgentFlow
         key={selectedRun?.id}
         run={selectedRun}
@@ -201,221 +165,134 @@ export default function Dashboard({
         runs={runs}
         onRun={setRunId}
       />
-      <div className="dashboard">
-        <div className="center">
-          <div className="metrics">
-            {metrics.map(({ icon: Icon, label, value, info, part, total, left, right, url }) => (
-              <Link key={label} to={url}>
-                <span className="row">
-                  <Icon />
-                  {label}
-                </span>
-                <strong>{count(value)}</strong>
-                <span className="trend">{info}</span>
-                <div className="meter">
-                  <div>
-                    <i style={{ width: (total ? (100 * part) / total : 0) + '%' }} />
-                  </div>
-                </div>
-                <div className="row between">
-                  <span>
-                    {part} {left}
-                  </span>
-                  <span>
-                    {total} {right}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-          <div className="insights">
-            <ActivityChart runs={runs} projects={projects} />
-            <section className="health">
-              <h2>Run health</h2>
-              <strong>
-                {delivered.length}/{runs.length}
-              </strong>
-              <small>Runs delivered</small>
-              <div className="gauge">
-                <i style={{ width: (runs.length ? (100 * delivered.length) / runs.length : 0) + '%' }}>
-                  <Rocket />
-                </i>
-              </div>
-              <Link to="/approvals">
-                Awaiting review <em>{inbox.length}</em>
-                <ArrowUpRight />
-              </Link>
-              <Link to="/usage">
-                Run spend <em>{money(spent)}</em>
-                <ArrowUpRight />
-              </Link>
-              <Link to="/projects">
-                Total budget <em>{money(budget)}</em>
-                <ArrowUpRight />
-              </Link>
-            </section>
-          </div>
-          <section className="directory">
-            <div className="row">
-              <h2>Projects</h2>
-              <div className="push" />
-              <div className="segments">
-                {['All', 'With runs', 'Drafts'].map((t, i) => (
-                  <button key={t} onClick={() => setTab(i)} aria-pressed={tab === i}>
-                    {t} <em>{groups[i].length}</em>
-                  </button>
+      <div className="overview-grid">
+        <section className="directory">
+          <header>
+            <h2>Projects</h2>
+            <Switcher
+              label="Project filter"
+              selected={tab}
+              change={setTab}
+              choices={['All', 'With runs', 'Drafts'].map((name, i) => ({
+                name,
+                content: (
+                  <>
+                    {name} <span>{groups[i].length}</span>
+                  </>
+                ),
+              }))}
+            />
+            <IconButton
+              variant="tertiary"
+              size="small"
+              aria-label="Find in table"
+              aria-expanded={search !== null}
+              icon={search === null ? <Search /> : <X />}
+              onClick={() => setSearch(search === null ? '' : null)}
+            />
+            <IconButton
+              variant="tertiary"
+              size="small"
+              aria-label="Sort alphabetically"
+              aria-pressed={alpha}
+              icon={<ArrowUpDown />}
+              onClick={() => setAlpha(!alpha)}
+            />
+          </header>
+          {search !== null && (
+            <input
+              className="lookup"
+              autoFocus
+              aria-label="Filter projects"
+              placeholder="Filter projects"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
+          <Table containerClassName="directory-list" aria-label="Recent projects">
+            <TableHeader>
+              <TableRow>
+                {['Project', 'Last run', 'Budget', 'Status'].map((v) => (
+                  <TableHead key={v} scope="col">
+                    {v}
+                  </TableHead>
                 ))}
-              </div>
-              <button
-                className="icon"
-                aria-label="Find in table"
-                onClick={() => setSearch(search === null ? '' : null)}
-              >
-                <Search />
-              </button>
-              <button
-                className="icon"
-                aria-label="Sort alphabetically"
-                aria-pressed={alpha}
-                onClick={() => setAlpha(!alpha)}
-              >
-                <ArrowUpDown />
-              </button>
-            </div>
-            {search !== null && (
-              <input
-                className="lookup"
-                autoFocus
-                aria-label="Filter projects"
-                placeholder="Filter projects"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            )}
-            <div className="directory-list">
-              <div>
-                <span>Project</span>
-                <span>Stack</span>
-                <span>Budget</span>
-                <span>Status</span>
-                <span>Open</span>
-              </div>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {visible.slice(0, 5).map((p) => {
-                const Icon = icons[p.name.charCodeAt(0) % icons.length],
-                  r = latest(p)
+                const r = latest(p)
                 return (
-                  <Link key={p.id} to={'/projects/' + p.id}>
-                    <div className="row">
-                      <Icon />
-                      <div>
-                        {p.name}
-                        <small>{r ? ago(r.updatedAt) : 'No runs'}</small>
-                      </div>
-                    </div>
-                    <div>
-                      {p.stack.split(' · ').map((s) => (
-                        <em key={s}>{s}</em>
-                      ))}
-                    </div>
-                    <span>{money(p.budgetCents)}</span>
-                    <Badge run={r} />
-                    <ArrowUpRight />
-                  </Link>
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      <Link className="row" to={'/projects/' + p.id}>
+                        <Logo p={p} />
+                        <div>{p.name}</div>
+                      </Link>
+                    </TableCell>
+                    <TableCell>{r ? ago(r.updatedAt) : '—'}</TableCell>
+                    <TableCell>{money(p.budgetCents)}</TableCell>
+                    <TableCell>
+                      <Badge run={r} />
+                    </TableCell>
+                  </TableRow>
                 )
               })}
               {!visible.length && (
-                <p>
-                  {projects.length ? (
-                    'No matching projects'
-                  ) : (
-                    <button onClick={create}>Create your first project</button>
-                  )}
-                </p>
+                <TableRow>
+                  <TableCell colSpan={4}>
+                    {projects.length ? (
+                      'No matching projects'
+                    ) : (
+                      <button onClick={create}>Create your first project</button>
+                    )}
+                  </TableCell>
+                </TableRow>
               )}
-            </div>
-            {visible.length > 5 && (
-              <Link className="all-link" to="/projects">
-                View all projects <ArrowUpRight />
-              </Link>
-            )}
-          </section>
-        </div>
-        <aside className="updates">
-          <section>
-            <h2>
-              {attention.length
-                ? 'Needs attention'
-                : alerts.length
-                  ? 'Recent deliveries'
-                  : 'Getting started'}{' '}
-              <em>{count(alerts.length || Math.min(2, drafts.length))}</em>
-            </h2>
-            {alerts.slice(0, 2).map((r) => (
-              <Link className="alert-item" key={r.id} to={route(r)}>
-                <div className="row">
-                  {attention.length ? <TriangleAlert /> : <Rocket />}
-                  {r.name}
-                </div>
-                <div>
-                  {statuses[r.status]} · {r.agent}
-                  <p>{r.events.at(-1)?.message}</p>
-                  <small>{ago(r.updatedAt)}</small>
-                  <span>
-                    {attention.length ? 'Open run' : 'View release'}
-                    <ArrowUpRight />
-                  </span>
-                </div>
-              </Link>
-            ))}
-            {!alerts.length &&
-              drafts.slice(0, 2).map((p) => (
-                <Link className="alert-item" key={p.id} to={'/projects/' + p.id}>
-                  <div className="row">
-                    <FileCode />
-                    {p.name}
-                  </div>
-                  <div>
-                    <p>{p.brief}</p>
-                    <span>
-                      Review brief
-                      <ArrowUpRight />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            {!alerts.length && !drafts.length && (
-              <button className="btn" onClick={create}>
-                Create project
-              </button>
-            )}
-          </section>
-          <section>
-            <h2>
-              Recent activity <em>{count(events.length)}</em>
-            </h2>
-            <div className="event-feed">
-              {events.slice(0, 4).map(({ r, at, agent, message, id }) => (
-                <Link key={r.id + id} to={route(r, 'monitor')} title={message}>
-                  <i />
-                  <span>{message}</span>
-                  <small>
-                    {r.name} · {agent}
-                  </small>
-                  <small>{ago(at)}</small>
-                </Link>
-              ))}
-              {!events.length && (
-                <p>
-                  <CircleCheck /> Run activity will appear here.
-                </p>
-              )}
-            </div>
-            <Link className="all-link" to="/runs">
-              View run history
-              <ArrowUpRight />
+            </TableBody>
+          </Table>
+          <Link className="more" to="/projects">
+            View all projects
+            <ArrowUpRight />
+          </Link>
+        </section>
+        <Workload runs={runs} />
+        <section className="updates-list">
+          <header>
+            <h2>Recent activity</h2>
+            <Link to="/runs">
+              Run history <ArrowUpRight />
             </Link>
-          </section>
-        </aside>
+          </header>
+          {events.slice(0, 4).map(({ id, r, agent, message, at }) => (
+            <Link key={r.id + id} to={route(r, 'monitor')} title={message}>
+              <strong>{agent}</strong>
+              <span>{message}</span>
+              <small>{ago(at)}</small>
+            </Link>
+          ))}
+          {!events.length && <p>Activity will appear after the first run.</p>}
+        </section>
+        <section className="updates-list">
+          <header>
+            <h2>{attention.length ? 'Needs attention' : 'Recent deliveries'}</h2>
+          </header>
+          {(attention.length ? attention : delivered).slice(0, 4).map((r) => (
+            <Link key={r.id} to={route(r)}>
+              {attention.length ? <TriangleAlert /> : <Rocket />}
+              <span>
+                {r.name} · {statuses[r.status]}
+              </span>
+              <small>{ago(r.updatedAt)}</small>
+              <ChevronRight />
+            </Link>
+          ))}
+          {!attention.length && !delivered.length && (
+            <p>
+              No releases yet. <Link to="/projects">Open projects</Link>
+            </p>
+          )}
+        </section>
       </div>
     </>
   )

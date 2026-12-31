@@ -1,30 +1,26 @@
-import Dashboard from './Dashboard'
+import Logo from './ProjectLogo'
 import { ChevronsLeft, Zap } from 'lucide-react'
 import Usage from './Usage'
 import { ProjectView, History, pending, Badge, statuses } from './Monitor'
 import type { Run } from './runTypes'
 import { GitBranch, CircleCheck, Filter, Bell } from 'lucide-react'
-import { useState, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useEffect, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate, useMatch, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   ArrowUpDown,
   Archive,
-  Box,
   ChartNoAxesCombined,
-  CalendarDays,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   Clock3,
   Ellipsis,
-  FileText,
   Folder,
   FolderKanban,
   FolderOpen,
   Grid2x2,
-  Layers,
   List,
   Menu,
   PanelLeft,
@@ -32,23 +28,13 @@ import {
   Search,
   Settings2,
   Wallet,
-  WalletCards,
 } from 'lucide-react'
 import { useData, ago, money, type Project, type Me } from './projects'
 import { Modal, ProjectForm } from './ProjectForm'
 import './style.css'
 import './workspace.css'
 
-const logos = [Layers, WalletCards, Box, Activity, FileText, CalendarDays]
-function Logo({ p }: { p: Project }) {
-  const n = p.id.startsWith('example-') ? Number(p.id.slice(-1)) - 1 : p.name.charCodeAt(0) % 6
-  const Icon = logos[n] || Folder
-  return (
-    <span className={'tile tile' + n}>
-      <Icon />
-    </span>
-  )
-}
+const Dashboard = lazy(() => import('./Dashboard'))
 
 function Overlay({ open, children, close }: { open: boolean; children: ReactNode; close: () => void }) {
   return open ? (
@@ -326,11 +312,13 @@ export default function App() {
               )}
             </>
           ) : title === 'Overview' ? (
-            <Dashboard
-              projects={recent}
-              runs={runs.filter((r) => recent.some((q) => q.id === r.projectId))}
-              create={() => setModal('create')}
-            />
+            <Suspense fallback={<p>Loading overview…</p>}>
+              <Dashboard
+                projects={recent}
+                runs={runs.filter((r) => recent.some((q) => q.id === r.projectId))}
+                create={() => setModal('create')}
+              />
+            </Suspense>
           ) : title === 'Runs' || title === 'Approvals' ? (
             <History title={title} runs={title === 'Runs' ? runs : inbox} />
           ) : title === 'Usage' ? (

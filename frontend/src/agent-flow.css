@@ -2,7 +2,7 @@
   --edge: #ffffff1a;
   --dim: #adb7ce;
   --faint: #ffffff08;
-  --size: 276px;
+  --size: 240px;
   display: grid;
   grid-template-columns: minmax(0, 2.35fr) minmax(298px, 1fr);
   border-radius: 18px;
@@ -62,7 +62,7 @@
 .af footer a,
 .af footer button,
 .af-player,
-.af-tools,
+.af header .switcher,
 .af-picker,
 .af-stats small,
 .af-list button {
@@ -93,7 +93,9 @@
   width: 31px;
   height: 30px;
 }
-.af-tools {
+.af header .switcher {
+  width: fit-content;
+  flex-wrap: nowrap;
   margin-left: auto;
   gap: 1px;
   padding: 3px;
@@ -495,7 +497,7 @@
   text-align: left;
   gap: 14px;
   border-bottom: 1px solid var(--edge);
-  height: 41px;
+  height: 36px;
   padding: 0 10px;
 }
 .af-list strong {
@@ -683,5 +685,39 @@
   .af-list strong {
     min-width: 67px;
     font-size: 12px;
+  }
+}
+.af header .switcher button {
+  background: none;
+  border: none;
+  color: #bdc9e4;
+  padding: 0;
+}
+.af header .switcher button[data-state='on'] {
+  color: white;
+  background: #303954;
+}
+.af .af-detail {
+  padding: 18px 21px;
+}
+.af .af-title {
+  margin: 17px 0 12px;
+}
+.af .af-stats {
+  padding: 13px 0;
+  margin: 10px 0 14px;
+}
+.af .af-core {
+  width: min(32cqw, 216px);
+}
+.af .af-node {
+  padding-block: 8px;
+}
+@container (max-width:490px) {
+  .af .af-core {
+    width: 44cqw;
+  }
+  .af .af-node {
+    padding: 5px 1px;
   }
 }

@@ -1,3 +1,4 @@
+import { Switcher } from './Controls'
 import AgentCore from './AgentCore'
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
@@ -165,24 +166,15 @@ export default function AgentFlow({
           ) : (
             <span className="af-context">{run?.name ?? 'Guided tour'}</span>
           )}
-          <div className="af-tools">
-            <button
-              aria-pressed={!timeline}
-              aria-label="Agent map"
-              title="Agent map"
-              onClick={() => setTimeline(false)}
-            >
-              <Orbit />
-            </button>
-            <button
-              aria-pressed={timeline}
-              aria-label="Handoff timeline"
-              title="Handoff timeline"
-              onClick={() => setTimeline(true)}
-            >
-              <ListOrdered />
-            </button>
-          </div>
+          <Switcher
+            label="Workflow view"
+            selected={Number(timeline)}
+            change={(i) => setTimeline(Boolean(i))}
+            choices={[
+              { name: 'Agent map', content: <Orbit /> },
+              { name: 'Handoff timeline', content: <ListOrdered /> },
+            ]}
+          />
           <button
             className="af-motion"
             aria-label="Freeze animation"

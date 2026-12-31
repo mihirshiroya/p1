@@ -1,0 +1,345 @@
+.shell {
+  --openui-text-neutral-primary: var(--ink);
+  --openui-text-neutral-secondary: #565e71;
+  --openui-border-default: #e6e9f0;
+  --openui-text-body-sm: 13px 'Inter Variable', sans-serif;
+  --openui-text-body-default: 13px 'Inter Variable', sans-serif;
+  --openui-foreground: white;
+  --openui-sunk: #f1f3f8;
+  --openui-radius-2xl: 12px;
+}
+main.home {
+  padding: var(--space);
+  background: #f6f7fa;
+  min-height: calc(100vh - var(--bar));
+}
+.pulse-strip,
+.overview-grid > section {
+  border: 1px solid #e4e7ee;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 1px 3px #15245204;
+  min-width: 0;
+}
+.pulse-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: var(--space);
+  padding: 16px 0;
+}
+.pulse-strip a {
+  padding: 0 8%;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.pulse-strip a + a {
+  border-left: var(--line);
+}
+.pulse-strip span,
+.pulse-strip a > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #434b60;
+  font-weight: 480;
+  flex-wrap: wrap;
+}
+.pulse-strip svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+  color: #5164cf;
+}
+.pulse-strip a:hover span {
+  color: var(--primary);
+}
+.pulse-strip strong {
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: -0.9px;
+  font-weight: 540;
+  color: #11172c;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-strip small {
+  font-weight: 400;
+  color: #5c6576;
+}
+.overview-grid {
+  margin-top: var(--space);
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(315px, 1fr);
+  gap: var(--space);
+}
+.overview-grid > section {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.overview-grid header,
+.more,
+.updates-list > a,
+.updates-list header a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.overview-grid header {
+  padding: 14px 17px;
+  min-height: 62px;
+  flex-wrap: wrap;
+}
+.overview-grid h2 {
+  margin-right: auto;
+  font-size: 16px;
+  color: #151c2f;
+  font-weight: 550;
+  letter-spacing: -0.45px;
+}
+.overview-grid header svg,
+.more svg,
+.updates-list svg {
+  width: 16px;
+  height: 16px;
+}
+.overview-grid section > p,
+.overview-grid .lookup {
+  margin: 10px 18px;
+  width: auto;
+}
+.overview-grid .switcher,
+.af header .switcher {
+  display: flex;
+  flex-wrap: nowrap;
+  width: fit-content;
+}
+.overview-grid .switcher {
+  gap: 2px;
+  background: #f2f4f8;
+  padding: 3px;
+  border-radius: 9px;
+}
+.overview-grid .switcher button {
+  font: inherit;
+  font-size: 12px;
+  gap: 5px;
+  padding: 6px 9px;
+  min-height: 28px;
+  letter-spacing: -0.15px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #4a546a;
+  white-space: nowrap;
+}
+.overview-grid .switcher button[data-state='on'] {
+  background: white;
+  color: #111827;
+  box-shadow: 0 1px 4px #2634521c;
+  font-weight: 520;
+}
+.overview-grid .switcher button:hover {
+  color: #3043ac;
+}
+.overview-grid .switcher button span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-grid header button[aria-pressed='true'] {
+  background: #ebefff;
+  color: #293eb5;
+}
+.overview-grid .directory-list {
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.directory-list table {
+  table-layout: fixed;
+  letter-spacing: 0;
+}
+.directory-list :is(th, td) {
+  padding: 10px 8px;
+  text-align: left;
+  border-bottom: var(--line);
+  overflow-wrap: anywhere;
+}
+.directory-list th {
+  background: #f8f9fb;
+  border-top: var(--line);
+}
+.directory-list th .openui-table-head-label {
+  font-size: 12px;
+}
+.directory-list :is(th, td):first-child {
+  width: 36%;
+  padding-left: 18px;
+}
+.directory-list :is(th, td):last-child {
+  width: 24%;
+}
+.directory-list td {
+  height: 50px;
+}
+.directory-list tr {
+  position: relative;
+}
+.directory-list tr:hover td {
+  background: #f8faff;
+}
+.directory-list a:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.directory-list a {
+  font-weight: 500;
+  line-height: 1.35;
+}
+.directory-list .tile {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.directory-list .tile svg {
+  width: 16px;
+  height: 16px;
+}
+.directory-list td {
+  white-space: normal;
+}
+.directory-list .openui-table-row {
+  background: white;
+}
+.directory-list .badge {
+  width: fit-content;
+  white-space: normal;
+}
+.more {
+  margin-top: auto;
+  justify-content: space-between;
+  padding: 14px 18px;
+  font-weight: 480;
+  font-size: 12px;
+  color: #3546a0;
+}
+.more:hover,
+.updates-list > a:hover {
+  background: #f7f9fd;
+}
+.chart-frame {
+  margin: auto 17px;
+  min-width: 0;
+}
+.workload .more {
+  border-top: var(--line);
+  margin-top: 0;
+}
+.updates-list > a {
+  border-top: var(--line);
+  gap: 12px;
+  padding: 15px 18px;
+}
+.updates-list span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.updates-list strong {
+  min-width: 78px;
+  font-weight: 500;
+}
+.updates-list header a,
+.updates-list p a {
+  color: var(--primary);
+  font-size: 12px;
+}
+.updates-list small {
+  white-space: nowrap;
+}
+@media (max-width: 1140px) {
+  .overview-grid {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .pulse-strip a > div {
+    align-items: start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pulse-strip a {
+    padding-inline: 10px;
+  }
+  .pulse-strip strong {
+    font-size: 21px;
+  }
+}
+@media (max-width: 600px) {
+  main.home {
+    padding: 10px;
+  }
+  .pulse-strip {
+    padding: 12px 0;
+    gap: 15px 0;
+    grid-template-columns: repeat(2, 1fr);
+    margin-bottom: 10px;
+  }
+  .pulse-strip a {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .pulse-strip a:nth-child(3) {
+    border: 0;
+  }
+  .pulse-strip a > div {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .pulse-strip small {
+    font-size: 10px;
+  }
+  .pulse-strip span {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .pulse-strip strong {
+    font-size: 19px;
+  }
+  .directory-list :is(th, td):nth-child(2) {
+    display: none;
+  }
+  .directory-list :is(th, td):first-child {
+    width: 44%;
+    padding-left: 10px;
+  }
+  .directory-list :is(th, td):last-child {
+    width: 33%;
+  }
+  .directory-list a {
+    gap: 5px;
+  }
+  .directory-list td {
+    font-size: 12px;
+  }
+  .directory header .switcher {
+    order: 5;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .overview-grid header {
+    padding: 12px;
+  }
+  .overview-grid .switcher button {
+    padding: 5px 7px;
+  }
+  .updates-list > a {
+    padding: 12px;
+    gap: 5px;
+  }
+}
