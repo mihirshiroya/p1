@@ -769,3 +769,85 @@
     padding-bottom: 10px;
   }
 }
+main.home {
+  background: #f5f6fa;
+  padding: var(--space);
+}
+.home .dashboard {
+  margin-top: var(--space);
+  gap: var(--space);
+  grid-template-columns: minmax(0, 2.35fr) minmax(298px, 1fr);
+}
+.home .center {
+  display: grid;
+  align-content: start;
+  gap: var(--space);
+  min-width: 0;
+}
+.home .metrics {
+  gap: 12px;
+  border: 0;
+}
+.home .metrics > a,
+.home .insights,
+.home .directory,
+.home .updates {
+  background: white;
+  border: 1px solid #e6e8ef;
+  box-shadow: 0 2px 4px #28324a05;
+  border-radius: 15px;
+}
+.home .metrics strong {
+  margin: 12px 0 3px;
+}
+.home .meter {
+  padding-top: 0;
+  border: none;
+  margin: 14px 0 9px;
+}
+.home .meter > div {
+  height: 12px;
+}
+.home .metrics > a > .row:first-child svg {
+  color: var(--tone, #367cf4);
+}
+.home .metrics > a:nth-child(2) {
+  --tone: #7557de;
+}
+.home .metrics > a:last-child {
+  --tone: #0c8b9a;
+}
+.home .metrics > a:hover {
+  border-color: #93bfff;
+}
+.home .updates {
+  align-self: start;
+}
+@media (max-width: 1110px) {
+  .home .metrics > a {
+    padding: 10px;
+  }
+  .home .metrics {
+    gap: 6px;
+  }
+}
+@media (max-width: 1040px) {
+  .home .dashboard {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 650px) {
+  main.home {
+    padding: 9px;
+  }
+  .home .metrics > a {
+    padding: 10px 6px;
+  }
+  .home .metrics .row {
+    font-size: 10px;
+  }
+  .home .metrics .row.between {
+    flex-direction: column;
+    align-items: start;
+  }
+}

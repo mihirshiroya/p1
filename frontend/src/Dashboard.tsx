@@ -138,6 +138,8 @@ export default function Dashboard({
   const [tab, setTab] = useState(0),
     [search, setSearch] = useState<string | null>(null),
     [alpha, setAlpha] = useState(false)
+  const [runId, setRunId] = useState('')
+  const selectedRun = runs.find((r) => r.id === runId) ?? runs[0]
   const latest = (p: Project) => runs.find((r) => r.projectId === p.id)
   const delivered = runs.filter((r) => r.status === 'DELIVERED')
   const inbox = runs.filter(pending)
@@ -192,7 +194,13 @@ export default function Dashboard({
   const budget = projects.reduce((sum, p) => sum + p.budgetCents, 0)
   return (
     <>
-      <AgentFlow key={runs[0]?.id} run={runs[0]} status={runs[0] && statuses[runs[0].status]} />
+      <AgentFlow
+        key={selectedRun?.id}
+        run={selectedRun}
+        status={selectedRun && statuses[selectedRun.status]}
+        runs={runs}
+        onRun={setRunId}
+      />
       <div className="dashboard">
         <div className="center">
           <div className="metrics">

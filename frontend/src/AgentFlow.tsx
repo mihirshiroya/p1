@@ -1,3 +1,4 @@
+import AgentCore from './AgentCore'
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
@@ -13,6 +14,13 @@ import {
   Rocket,
   ShieldCheck,
   Workflow,
+  ListOrdered,
+  Orbit,
+  Waves,
+  ChevronDown,
+  Activity,
+  Timer,
+  Layers3,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Agent, Run } from './runTypes'
@@ -22,21 +30,21 @@ const roles = [
   {
     name: 'Product',
     Icon: ClipboardList,
-    color: '#216ae4',
+    color: '#65ceff',
     task: 'Requirements',
     description: 'Turns the project brief into user stories and acceptance criteria for your approval.',
   },
   {
     name: 'Architect',
     Icon: Network,
-    color: '#7950db',
+    color: '#b397ff',
     task: 'System design',
     description: 'Plans the data model, APIs and implementation tasks for your review.',
   },
   {
     name: 'QA',
     Icon: FlaskConical,
-    color: '#058675',
+    color: '#59e4b7',
     task: 'Testing',
     description:
       'Prepares acceptance tests before implementation and checks the results after the build.',
@@ -44,70 +52,25 @@ const roles = [
   {
     name: 'Developer',
     Icon: CodeXml,
-    color: '#2764d9',
+    color: '#7fabff',
     task: 'Implementation',
     description: 'Builds the application from the approved design and runs the protected tests.',
   },
   {
     name: 'Reviewer',
     Icon: ShieldCheck,
-    color: '#bd5d11',
+    color: '#ffbc68',
     task: 'Code review',
     description: 'Checks the test evidence and dependency policies before release.',
   },
   {
     name: 'DevOps',
     Icon: Rocket,
-    color: '#ab3e98',
+    color: '#ed91fc',
     task: 'Deployment',
     description: 'Verifies the build identity and staging health before handing over the release.',
   },
 ] as const
-
-function Core() {
-  return (
-    <svg className="af-core" viewBox="0 0 160 164" aria-hidden="true">
-      <defs>
-        <linearGradient id="af-face" x2="1" y2=".6">
-          <stop stopColor="#90f1ff" />
-          <stop offset=".55" stopColor="#459aff" />
-          <stop offset="1" stopColor="#6056ff" />
-        </linearGradient>
-        <linearGradient id="af-wall">
-          <stop stopColor="#78daff" />
-          <stop offset=".49" stopColor="#469fff" />
-          <stop offset=".51" stopColor="#1356e5" />
-          <stop offset="1" stopColor="#678eff" />
-        </linearGradient>
-        <g id="af-layer" strokeLinejoin="round" strokeWidth="1.4">
-          <path
-            fill="url(#af-wall)"
-            stroke="#84bafa"
-            d="M16 50V67Q16 72 22 75L73 103Q80 107 87 103L138 75Q144 72 144 67V50Z"
-          />
-          <path
-            fill="url(#af-face)"
-            stroke="white"
-            d="M22 43L73 15Q80 11 87 15L138 43Q150 50 138 57L87 85Q80 89 73 85L22 57Q10 50 22 43Z"
-          />
-          <path fill="none" stroke="#fff" opacity=".54" d="M23 50L80 19L137 50L80 81Z" />
-          <path
-            stroke="#d6ffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-            d="M30 68l1 .6M37 72l1 .6M44 76l1 .6"
-          />
-        </g>
-      </defs>
-      <use href="#af-layer" y="46" opacity=".45" />
-      <use href="#af-layer" y="23" opacity=".77" />
-      <use href="#af-layer" />
-      <g transform="translate(80 50) scale(1 .58) rotate(-30)" fill="white">
-        <path d="M-5-34Q-3-8 21-5Q-3-2-5 24Q-8-2-32-5Q-8-8-5-34M15 4Q17 16 28 17Q17 19 15 30Q13 19 2 17Q13 16 15 4" />
-      </g>
-    </svg>
-  )
-}
 
 // Keep repeated handoffs (such as QA after the build) separate in playback.
 function stepsFor(run?: Run) {
@@ -125,11 +88,19 @@ export default function AgentFlow({
   run,
   status,
   target,
+  runs,
+  onRun,
 }: {
   run?: Run
   status?: string
   target?: string
+  runs?: Run[]
+  onRun?: (id: string) => void
 }) {
+  const [timeline, setTimeline] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [paused, setPaused] = useState(false)
+  const [logs, setLogs] = useState(false)
   const steps = stepsFor(run)
   const last = steps.length - 1
   const [cursor, setCursor] = useState<number | null>(null)
@@ -150,9 +121,9 @@ export default function AgentFlow({
         setPlaying(false)
         setCursor(null)
       } else setCursor(index + 1)
-    }, 2500)
+    }, 2500 / speed)
     return () => window.clearTimeout(timer)
-  }, [index, last, playing])
+  }, [index, last, playing, speed])
   const section = history
     ? {
         Product: 'requirements',
@@ -164,14 +135,135 @@ export default function AgentFlow({
       }[step.agent]
     : (target ?? 'monitor')
   const href = run ? '/projects/' + run.projectId + '/' + section + '?run=' + run.id : '/projects'
+  const duration = run
+    ? Math.max(0, Math.round((Date.parse(run.updatedAt) - Date.parse(run.createdAt)) / 1000))
+    : 0
+  const elapsed =
+    duration >= 60 ? Math.floor(duration / 60) + 'm ' + (duration % 60) + 's' : duration + 's'
   return (
-    <section className="af" aria-label="Agent orchestration">
+    <section
+      className={'af' + (paused ? ' still' : '')}
+      aria-label="Agent orchestration"
+      style={{ '--tone': role.color } as CSSProperties}
+    >
       <div className="af-board">
         <header>
-          <Workflow size={17} />
+          <Workflow />
           <h2>Agent orchestration</h2>
-          <span title={run?.name}>{run?.name ?? 'Guided tour'}</span>
+          {runs?.length && run && onRun ? (
+            <label className="af-picker">
+              <span>{run.name}</span>
+              <ChevronDown />
+              <select aria-label="Inspect run" value={run.id} onChange={(e) => onRun(e.target.value)}>
+                {runs.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.id.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="af-context">{run?.name ?? 'Guided tour'}</span>
+          )}
+          <div className="af-tools">
+            <button
+              aria-pressed={!timeline}
+              aria-label="Agent map"
+              title="Agent map"
+              onClick={() => setTimeline(false)}
+            >
+              <Orbit />
+            </button>
+            <button
+              aria-pressed={timeline}
+              aria-label="Handoff timeline"
+              title="Handoff timeline"
+              onClick={() => setTimeline(true)}
+            >
+              <ListOrdered />
+            </button>
+          </div>
           <button
+            className="af-motion"
+            aria-label="Freeze animation"
+            title={paused ? 'Resume animation' : 'Freeze animation'}
+            aria-pressed={paused}
+            onClick={() => setPaused(!paused)}
+          >
+            <Waves />
+          </button>
+        </header>
+        {timeline ? (
+          <div className="af-list">
+            {steps.map((s, i) => {
+              const item = roles.find((r) => r.name === s.agent)!
+              return (
+                <button key={i} aria-pressed={i === index} onClick={() => seek(i)}>
+                  <b>{String(i + 1).padStart(2, '0')}</b>
+                  <item.Icon color={item.color} />
+                  <strong>{s.agent}</strong>
+                  <span>{s.events.at(-1)?.message ?? item.task}</span>
+                  <ChevronRight />
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="af-map">
+            <div className="af-wires">
+              <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                {roles.map(({ name }, i) => {
+                  const visited = steps.slice(0, index + 1).some((s) => s.agent === name)
+                  const y = 30 + (i % 3) * 60
+                  const path = 'M0 ' + y + ' H48 C158 ' + y + ' 137 90 262 90 H300'
+                  return (
+                    <g
+                      key={name}
+                      transform={i > 2 ? 'translate(600 0) scale(-1 1)' : undefined}
+                      className={name === role.name ? 'focused' : visited ? 'visited' : ''}
+                    >
+                      <path d={path} />
+                      <path className="af-pulse" d={path} pathLength="100" />
+                    </g>
+                  )
+                })}
+              </svg>
+              <AgentCore paused={paused} />
+            </div>
+            {roles.map(({ name, task, Icon, color }, i) => {
+              const pos = steps.findLastIndex((s) => s.agent === name)
+              const selected = role.name === name
+              const seen = steps.slice(0, index + 1).some((s) => s.agent === name)
+              return (
+                <button
+                  type="button"
+                  key={name}
+                  style={{ '--agent': color } as CSSProperties}
+                  className="af-node"
+                  aria-pressed={selected}
+                  disabled={pos < 0}
+                  onClick={() => seek(pos)}
+                >
+                  <span>
+                    <Icon size={18} />
+                  </span>
+                  <div>
+                    {name}
+                    <small>{task}</small>
+                  </div>
+                  {seen && run && (!selected || (index === last && run.status === 'DELIVERED')) ? (
+                    <Check className="af-check" />
+                  ) : (
+                    <b>{'0' + (i + 1)}</b>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <div className="af-player">
+          <button
+            className="af-play"
             type="button"
             disabled={last === 0}
             onClick={() => {
@@ -180,101 +272,88 @@ export default function AgentFlow({
             }}
           >
             {playing ? <Pause /> : <Play />}
-            {playing ? 'Pause replay' : cursor !== null && index < last ? 'Resume replay' : 'Replay'}
+            <span>
+              {playing ? 'Pause replay' : cursor !== null && index < last ? 'Resume replay' : 'Replay'}
+            </span>
           </button>
-        </header>
-        <div className="af-map">
-          <div className="af-wires">
-            <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
-              {roles.map(({ name }, i) => {
-                const visited = steps.slice(0, index + 1).some((s) => s.agent === name)
-                const y = 30 + (i % 3) * 60
-                const path = 'M0 ' + y + ' H92 C192 ' + y + ' 148 90 240 90 H300'
-                return (
-                  <g
-                    key={name}
-                    transform={i > 2 ? 'translate(600 0) scale(-1 1)' : undefined}
-                    className={name === role.name ? 'focused' : visited ? 'visited' : ''}
-                  >
-                    <path d={path} />
-                    <path className="af-pulse" d={path} pathLength="100" />
-                  </g>
-                )
-              })}
-            </svg>
-            <Core />
-          </div>
-          {roles.map(({ name, task, Icon, color }, i) => {
-            const pos = steps.findLastIndex((s) => s.agent === name)
-            const selected = role.name === name
-            const seen = steps.slice(0, index + 1).some((s) => s.agent === name)
-            return (
+          <button aria-label="Previous handoff" disabled={!index} onClick={() => seek(index - 1)}>
+            <ChevronLeft />
+          </button>
+          <div className="af-bars">
+            {steps.map((s, i) => (
               <button
-                type="button"
-                key={name}
-                style={{ '--agent': color } as CSSProperties}
-                className="af-node"
-                aria-pressed={selected}
-                disabled={pos < 0}
-                onClick={() => seek(pos)}
-              >
-                <span>
-                  <Icon size={18} />
-                </span>
-                <div>
-                  {name}
-                  <small>{task}</small>
-                </div>
-                {seen && run && (!selected || (index === last && run.status === 'DELIVERED')) ? (
-                  <Check className="af-check" />
-                ) : (
-                  <b>{'0' + (i + 1)}</b>
-                )}
-              </button>
-            )
-          })}
+                key={i}
+                aria-label={'Handoff ' + (i + 1) + ' ' + s.agent}
+                title={s.agent + ' · ' + (i + 1)}
+                aria-current={index === i ? 'step' : undefined}
+                className={i <= index ? 'seen' : ''}
+                onClick={() => seek(i)}
+              />
+            ))}
+          </div>
+          <button aria-label="Next handoff" disabled={index === last} onClick={() => seek(index + 1)}>
+            <ChevronRight />
+          </button>
+          <span>
+            {index + 1} / {steps.length}
+          </span>
+          <button
+            className="af-speed"
+            aria-label={'Playback speed ' + speed + 'x'}
+            title="Change replay speed"
+            onClick={() => setSpeed(speed === 2 ? 0.5 : speed * 2)}
+          >
+            {speed}×
+          </button>
         </div>
       </div>
       <div className="af-detail">
         <div className="af-meta">
-          <span>{!run ? 'Example workflow' : history ? 'Run replay' : status}</span>
+          <span>
+            <Activity /> {history && run ? 'Run replay' : run ? 'Run details' : 'Example workflow'}
+          </span>
+          {run && <code>#{run.id.slice(0, 8)}</code>}
+        </div>
+        <div className="af-title">
+          <span>
+            <role.Icon />
+          </span>
           <div>
-            <button aria-label="Previous handoff" disabled={!index} onClick={() => seek(index - 1)}>
-              <ChevronLeft />
-            </button>
-            {index + 1} / {steps.length}
-            <button aria-label="Next handoff" disabled={index === last} onClick={() => seek(index + 1)}>
-              <ChevronRight />
-            </button>
+            <h3>{role.name}</h3>
+            <small>{role.task}</small>
           </div>
+          {run && <b data-status={run.status}>{status}</b>}
         </div>
         <div className="af-copy" aria-live="polite" aria-atomic="true">
           <div key={index}>
-            <h3>
-              {role.name} <span>· {role.task}</span>
-            </h3>
             <p title={message?.message}>{message?.message ?? role.description}</p>
-            {message && (
-              <time dateTime={message.at}>
-                {new Date(message.at).toLocaleTimeString()} · {step.events.length}{' '}
-                {step.events.length === 1 ? 'event' : 'events'}
-              </time>
-            )}
+            {message && <time dateTime={message.at}>{new Date(message.at).toLocaleTimeString()}</time>}
           </div>
         </div>
-        <div className="af-bars">
-          {steps.map((s, i) => (
-            <button
-              key={i}
-              aria-label={'Handoff ' + (i + 1) + ' ' + s.agent}
-              aria-current={index === i ? 'step' : undefined}
-              className={i <= index ? 'seen' : ''}
-              onClick={() => seek(i)}
-            />
-          ))}
-        </div>
+        {run && (
+          <div className="af-stats">
+            <div>
+              <small>
+                <Timer />
+                Run time
+              </small>
+              <strong>{Number.isFinite(duration) ? elapsed : '—'}</strong>
+            </div>
+            <div>
+              <small>
+                <Layers3 />
+                Events
+              </small>
+              <strong>{run.events.length}</strong>
+            </div>
+            <div>
+              <small>Run spend</small>
+              <strong>${(run.spentCents / 100).toFixed(2)}</strong>
+            </div>
+          </div>
+        )}
         <footer>
-          {run && history ? (
+          {history && run ? (
             <button
               onClick={() => {
                 setPlaying(false)
@@ -283,8 +362,13 @@ export default function AgentFlow({
             >
               Back to latest
             </button>
+          ) : run ? (
+            <button aria-expanded={logs} onClick={() => setLogs(!logs)}>
+              <ListOrdered />
+              {logs ? 'Hide events' : 'Event log'}
+            </button>
           ) : (
-            <small>{run ? run.events.length + ' events' : '6 agents'}</small>
+            <small>6 agents</small>
           )}
           {target === 'monitor' && !history ? (
             <a href="#activity-log">
@@ -299,6 +383,23 @@ export default function AgentFlow({
           )}
         </footer>
       </div>
+      {logs && run && (
+        <div className="af-events">
+          <header>
+            <h3>Run events</h3>
+            <button onClick={() => setLogs(false)}>Close</button>
+          </header>
+          <div tabIndex={0} role="region" aria-label="Recorded events">
+            {run.events.map((e) => (
+              <p key={e.id}>
+                <time>{new Date(e.at).toLocaleTimeString()}</time>
+                <strong>{e.agent}</strong>
+                <span>{e.message}</span>
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   )
 }
