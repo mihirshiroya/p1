@@ -72,3 +72,42 @@ test('empty workspace presents an example and supports reduced motion', async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })
+
+test('switch runs, inspect the event log and change playback settings', async ({ page }) => {
+  const runs = ['first', 'second'].map((id, i) => ({
+    id,
+    name: 'TaskFlow',
+    projectId: 'example-1',
+    agent: 'Architect',
+    status: 'DESIGN_REVIEW',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:01:30Z',
+    spentCents: 10 + i,
+    events: ['Product', 'Architect'].map((agent, j) => ({
+      id: j,
+      agent,
+      message: id + ' ' + agent,
+      at: '2026-01-01T00:00:00Z',
+    })),
+  }))
+  await page.route('**/api/v1/runs', (route) => route.fulfill({ json: runs }))
+  await page.goto('/')
+  const map = page.getByRole('region', { name: 'Agent orchestration' })
+  await map.getByLabel('Inspect run').selectOption('second')
+  await expect(map).toContainText('second Architect')
+  await expect(map).toContainText('1m 30s')
+  await map.getByRole('button', { name: 'Event log' }).click()
+  await expect(map.getByLabel('Recorded events')).toContainText('second Product')
+  await map.getByRole('button', { name: 'Close' }).click()
+  await map.getByLabel('Handoff timeline').click()
+  await map.getByRole('button', { name: /second Product/ }).click()
+  await expect(map.getByRole('link')).toHaveAttribute(
+    'href',
+    '/projects/example-1/requirements?run=second'
+  )
+  await map.getByLabel('Agent map').click()
+  await map.getByLabel('Playback speed 1x').click()
+  await expect(map.getByLabel('Playback speed 2x')).toBeVisible()
+  await map.getByLabel('Freeze animation').click()
+  await expect(map.getByLabel('Freeze animation')).toHaveAttribute('aria-pressed', 'true')
+})

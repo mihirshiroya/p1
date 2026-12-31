@@ -72,91 +72,11 @@
   padding: 2px 5px;
   font-weight: 400;
 }
-.launch {
-  margin-top: auto;
-  padding-top: 44px;
-  isolation: isolate;
-}
-.sample {
-  display: grid;
-  position: relative;
-  background: white;
-  margin: 0 6% 8px;
-  border: 4px solid white;
-  padding: 5px;
-  gap: 5px;
-  border-radius: 13px;
-  box-shadow:
-    0 4px 20px #343c531a,
-    inset 0 0 15px #eee;
-}
-.sample:before,
-.sample:after {
-  content: '';
-  position: absolute;
-  inset: 0 -13% 20%;
-  border-radius: 13px;
-  background: linear-gradient(#f7f9fb 20%, #d7e9ff 21% 31%, #fff 32% 41%, #eaf3ff 42%, #f6f9fc);
-  box-shadow: 0 1px 6px #33445517;
-  transform: rotate(9deg);
-  z-index: -1;
-}
-.sample:after {
-  transform: rotate(-9deg);
-  z-index: -2;
-}
-.sample > .row {
-  padding: 8px 4px 13px;
-  border-bottom: 1px dashed #ddd;
-  margin-bottom: 5px;
-  font-weight: 520;
-  overflow-wrap: anywhere;
-}
-.sample > .row svg {
-  width: 24px;
-  height: 24px;
-}
-.sample small,
 .dashboard small {
   display: block;
   margin-top: 4px;
   font-size: 11px;
   font-weight: 400;
-}
-.sample > span,
-.start button {
-  background: var(--wash);
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px;
-  border-radius: 6px;
-  font-size: 11px;
-}
-.sample > span:last-child svg {
-  color: #079b6c;
-}
-.start {
-  background:
-    radial-gradient(ellipse at 50% 60%, white, transparent 80%),
-    linear-gradient(105deg, #8de8e3, #bcf6fb, #87b4ff);
-  border-radius: 10px;
-  padding: 15px;
-  font-size: 15px;
-  line-height: 1.35;
-  letter-spacing: -0.3px;
-}
-.start button {
-  margin-top: 20px;
-  background: white;
-  width: 100%;
-  justify-content: center;
-  font-size: 12px;
-  height: 36px;
-}
-.start svg {
-  fill: #268aec;
-  color: #268aec;
 }
 .top {
   padding: 0 var(--space);
@@ -690,14 +610,6 @@
     flex-wrap: wrap;
   }
 }
-@media (max-height: 685px) {
-  .launch {
-    padding-top: 25px;
-  }
-  .sample {
-    display: none;
-  }
-}
 @media (min-width: 961px) and (max-width: 1110px) {
   .shell {
     --side: 174px;
@@ -735,14 +647,6 @@
     font-size: 11px;
     gap: 4px;
   }
-  .sample > span {
-    font-size: 10px;
-    padding: 6px 3px;
-  }
-  .start {
-    padding: 10px;
-    font-size: 13px;
-  }
   .directory-list > :is(div, a) {
     font-size: 11px;
     padding: 9px;
@@ -752,18 +656,6 @@
   .rail nav > a,
   .rail nav > button {
     height: 28px;
-  }
-  .sample > span {
-    padding-block: 4px;
-  }
-  .launch {
-    padding-top: 22px;
-  }
-  .start {
-    padding-block: 9px;
-  }
-  .start button {
-    margin-top: 8px;
   }
   .rail {
     padding-bottom: 10px;
@@ -849,5 +741,121 @@ main.home {
   .home .metrics .row.between {
     flex-direction: column;
     align-items: start;
+  }
+}
+
+.rail,
+.identity,
+.top {
+  background: white;
+}
+.brand {
+  font-weight: 620;
+  letter-spacing: -0.7px;
+  gap: 9px;
+}
+.brand img {
+  width: 29px;
+}
+.rail nav > a,
+.rail nav > button {
+  height: 36px;
+  gap: 10px;
+  color: #434a60;
+}
+.rail nav > a.active {
+  background: #eff2ff;
+  color: #354dc2;
+  box-shadow: none;
+  font-weight: 560;
+}
+.rail .sidelabel {
+  font-weight: 520;
+  letter-spacing: 1px;
+  margin-left: 8px;
+}
+.recent-links .tile {
+  width: 24px;
+  height: 24px;
+  background: #eaf2ff;
+  color: #375ac8;
+  border-radius: 7px;
+}
+.recent-links a:nth-child(2) .tile {
+  background: #f2eaff;
+  color: #7b44c5;
+}
+.recent-links a:nth-child(3) .tile {
+  background: #def8ee;
+  color: #16755c;
+}
+.recent-links span + span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-links a > svg {
+  margin-left: auto;
+  color: #9195a8;
+}
+.launch {
+  margin-top: auto;
+  padding-top: 24px;
+}
+.start {
+  overflow: hidden;
+  border-radius: 13px;
+  background: linear-gradient(130deg, #17284d, #16162d);
+  color: white;
+  padding: 14px;
+}
+.rail .start > svg {
+  width: calc(100% + 28px);
+  height: 62px;
+  margin: -14px -14px 6px;
+  fill: none;
+  stroke-width: 0.65;
+}
+.start strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 520;
+  text-align: center;
+  letter-spacing: -0.3px;
+}
+.start button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: white;
+  color: #161930;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 520;
+  width: 100%;
+  height: 34px;
+  margin-top: 13px;
+}
+.start button:hover {
+  background: #e8edff;
+}
+.start button svg {
+  fill: #5462ec;
+  color: #5462ec;
+}
+@media (max-height: 820px) {
+  .rail nav > a,
+  .rail nav > button {
+    height: 30px;
+  }
+  .rail .start > svg {
+    height: 36px;
+  }
+  .rail .sidelabel {
+    margin-top: 16px;
+  }
+  .launch {
+    padding-top: 14px;
   }
 }

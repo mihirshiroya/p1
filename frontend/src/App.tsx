@@ -1,5 +1,5 @@
 import Dashboard from './Dashboard'
-import { ChevronsLeft, Zap, ShieldCheck, CodeXml, Database, CircleCheck as Verified } from 'lucide-react'
+import { ChevronsLeft, Zap } from 'lucide-react'
 import Usage from './Usage'
 import { ProjectView, History, pending, Badge, statuses } from './Monitor'
 import type { Run } from './runTypes'
@@ -192,32 +192,32 @@ export default function App() {
             Help & support
           </button>
         </nav>
+        {recent.length > 0 && (
+          <>
+            <div className="sidelabel">Recent projects</div>
+            <nav aria-label="Recent projects" className="recent-links">
+              {recent.slice(0, 3).map((q) => (
+                <Link key={q.id} to={'/projects/' + q.id}>
+                  <Logo p={q} />
+                  <span>{q.name}</span>
+                  <ChevronRight />
+                </Link>
+              ))}
+            </nav>
+          </>
+        )}
         <div className="launch">
-          <Link to={recent.length ? '/projects/' + recent[0].id : '/projects'} className="sample">
-            <div className="row">
-              <ShieldCheck />
-              <div>
-                {recent[0]?.name || 'DevForge'}
-                <small>{recent.length ? 'Recent project' : 'Project stack'}</small>
-              </div>
-            </div>
-            <span>
-              <CodeXml />
-              React · Spring Boot
-            </span>
-            <span>
-              <Database />
-              PostgreSQL
-            </span>
-            <span>
-              <Verified />
-              Approval gates
-            </span>
-          </Link>
           <div className="start">
-            Build a new project
-            <br />
-            with AI agents
+            <svg viewBox="0 0 200 64" aria-hidden="true" preserveAspectRatio="none">
+              {Array.from({ length: 24 }, (_, i) => (
+                <path
+                  key={i}
+                  stroke={i < 12 ? '#789dff' : '#be97ff'}
+                  d={`M-5 ${9 + i * 1.6} C65 ${-12 + i * 3} 67 ${107 - i * 4} 135 ${25 + i * 0.65} S215 ${30 - i * 2} 225 38`}
+                />
+              ))}
+            </svg>
+            <strong>Build with AI agents</strong>
             <button onClick={() => setModal('create')}>
               <Zap />
               Create project
