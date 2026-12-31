@@ -1,5 +1,5 @@
 import Logo from './ProjectLogo'
-import { ChevronsLeft, Zap } from 'lucide-react'
+import { ChevronsLeft, Zap, X } from 'lucide-react'
 import Usage from './Usage'
 import { ProjectView, History, pending, Badge, statuses } from './Monitor'
 import type { Run } from './runTypes'
@@ -11,6 +11,7 @@ import {
   Activity,
   ArrowUpDown,
   Archive,
+  Bot,
   ChartNoAxesCombined,
   ChevronDown,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   FolderKanban,
   FolderOpen,
   Grid2x2,
+  LayoutGrid,
   List,
   Menu,
   PanelLeft,
@@ -34,6 +36,7 @@ import { Modal, ProjectForm } from './ProjectForm'
 import './style.css'
 import './workspace.css'
 
+const Agents = lazy(() => import('./Agents'))
 const Dashboard = lazy(() => import('./Dashboard'))
 
 function Overlay({ open, children, close }: { open: boolean; children: ReactNode; close: () => void }) {
@@ -109,19 +112,21 @@ export default function App() {
       return modified(b).localeCompare(modified(a))
     })
   const title =
-    location.pathname === '/'
-      ? 'Overview'
-      : location.pathname === '/usage'
-        ? 'Usage'
-        : location.pathname === '/runs'
-          ? 'Runs'
-          : location.pathname === '/approvals'
-            ? 'Approvals'
-            : archived
-              ? 'Archived'
-              : location.pathname === '/settings'
-                ? 'Settings'
-                : 'Projects'
+    location.pathname === '/agents'
+      ? 'Agents'
+      : location.pathname === '/'
+        ? 'Overview'
+        : location.pathname === '/usage'
+          ? 'Usage'
+          : location.pathname === '/runs'
+            ? 'Runs'
+            : location.pathname === '/approvals'
+              ? 'Approvals'
+              : archived
+                ? 'Archived'
+                : location.pathname === '/settings'
+                  ? 'Settings'
+                  : 'Projects'
   useEffect(() => {
     document.title = (p ? p.name + ' · ' + section : title) + ' | DevForge AI'
   }, [title, p, section])
@@ -130,7 +135,12 @@ export default function App() {
       {drawer && (
         <button className="dimmer" aria-label="Dismiss sidebar" onClick={() => setDrawer(false)} />
       )}
-      <aside className="rail">
+      <aside
+        className="rail"
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest('a')) setDrawer(false)
+        }}
+      >
         <div className="row between identity">
           <Link className="brand" to="/">
             <img src="/forge.svg" alt="" />
@@ -139,12 +149,19 @@ export default function App() {
           <button className="icon desk" aria-label="Collapse sidebar" onClick={() => setMini(true)}>
             <ChevronsLeft />
           </button>
+          <button className="icon mobile" aria-label="Close navigation" onClick={() => setDrawer(false)}>
+            <X />
+          </button>
         </div>
         <div className="sidelabel">Workspace</div>
-        <nav>
+        <nav aria-label="Workspace">
           <NavLink to="/">
-            <Grid2x2 />
+            <LayoutGrid />
             Overview
+          </NavLink>
+          <NavLink to="/agents">
+            <Bot />
+            Agents
           </NavLink>
           <NavLink to="/projects">
             <FolderKanban />
@@ -168,7 +185,7 @@ export default function App() {
           </NavLink>
         </nav>
         <div className="sidelabel">Manage</div>
-        <nav>
+        <nav aria-label="Manage">
           <NavLink to="/settings">
             <Settings2 />
             Settings
@@ -178,32 +195,22 @@ export default function App() {
             Help & support
           </button>
         </nav>
-        {recent.length > 0 && (
-          <>
-            <div className="sidelabel">Recent projects</div>
+        <div className="launch">
+          {recent.length > 0 && (
             <nav aria-label="Recent projects" className="recent-links">
+              <div className="row">
+                <FolderOpen /> Recent projects
+              </div>
               {recent.slice(0, 3).map((q) => (
-                <Link key={q.id} to={'/projects/' + q.id}>
+                <NavLink key={q.id} title={q.name} to={'/projects/' + q.id}>
                   <Logo p={q} />
                   <span>{q.name}</span>
-                  <ChevronRight />
-                </Link>
+                </NavLink>
               ))}
             </nav>
-          </>
-        )}
-        <div className="launch">
+          )}
           <div className="start">
-            <svg viewBox="0 0 200 64" aria-hidden="true" preserveAspectRatio="none">
-              {Array.from({ length: 24 }, (_, i) => (
-                <path
-                  key={i}
-                  stroke={i < 12 ? '#789dff' : '#be97ff'}
-                  d={`M-5 ${9 + i * 1.6} C65 ${-12 + i * 3} 67 ${107 - i * 4} 135 ${25 + i * 0.65} S215 ${30 - i * 2} 225 38`}
-                />
-              ))}
-            </svg>
-            <strong>Build with AI agents</strong>
+            <strong>Turn your brief into a working app</strong>
             <button onClick={() => setModal('create')}>
               <Zap />
               Create project
@@ -241,7 +248,7 @@ export default function App() {
           >
             <Search />
             <span>Search</span>
-            <kbd>⌘ + K</kbd>
+            <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} + K</kbd>
           </button>
           <div className="relative">
             <button
@@ -311,6 +318,12 @@ export default function App() {
                 <p>{runData.error?.message || 'Loading runs…'}</p>
               )}
             </>
+          ) : (title === 'Overview' || title === 'Agents') && !runData.data ? (
+            !runData.error && <p>Loading runs…</p>
+          ) : title === 'Agents' ? (
+            <Suspense fallback={<p>Loading agents…</p>}>
+              <Agents runs={runs.filter((r) => recent.some((q) => q.id === r.projectId))} />
+            </Suspense>
           ) : title === 'Overview' ? (
             <Suspense fallback={<p>Loading overview…</p>}>
               <Dashboard

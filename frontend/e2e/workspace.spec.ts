@@ -40,6 +40,7 @@ test('navigation toggles on desktop and mobile', async ({ page }) => {
 
 test('OpenUI activity and project filters work with a keyboard', async ({ page }) => {
   await page.goto('/')
+  await page.locator('.rail').getByRole('link', { name: 'Agents' }).click()
   const metric = page.getByRole('radiogroup', { name: 'Activity metric' })
   await metric.getByLabel('Events').focus()
   await page.keyboard.press('ArrowRight')
@@ -47,10 +48,25 @@ test('OpenUI activity and project filters work with a keyboard', async ({ page }
   await page.keyboard.press('Space')
   await expect(metric.getByLabel('Calls')).toHaveAttribute('data-state', 'on')
   await expect(page.locator('.workload')).toContainText(/agent calls|No calls/)
+  await page.goto('/')
   const projects = page.getByRole('radiogroup', { name: 'Project filter' })
   await projects.getByLabel('Drafts').click()
   await expect(projects.getByLabel('Drafts')).toHaveAttribute('data-state', 'on')
   await expect(page.locator('.directory-list')).not.toContainText('Delivered')
   await projects.getByLabel('All', { exact: true }).click()
   await expect(page.getByRole('table', { name: 'Recent projects' })).toBeVisible()
+})
+
+test('project actions open from their row and dismiss with Escape', async ({ page }) => {
+  await page.goto('/')
+  const row = page.getByRole('table', { name: 'Recent projects' }).getByRole('row').nth(1)
+  const href = await row.getByRole('link').first().getAttribute('href')
+  const options = row.getByRole('button', { name: /^Options for / })
+  await options.click()
+  const settings = row.getByRole('link', { name: 'Project settings' })
+  await expect(settings).toBeVisible()
+  await expect(settings).toHaveAttribute('href', href + '/settings')
+  await page.keyboard.press('Escape')
+  await expect(settings).toBeHidden()
+  await expect(options).toBeFocused()
 })

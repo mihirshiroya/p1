@@ -1,30 +1,51 @@
+@media (min-width: 760px) {
+  main:has(> .run-controls) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: start;
+  }
+  main:has(> .run-controls) > * {
+    grid-column: 1 / -1;
+  }
+  main:has(> .run-controls) > .heading {
+    grid-column: 1;
+    margin: 0;
+    min-width: 0;
+  }
+  main:has(> .run-controls) > .run-controls {
+    grid-column: 2;
+  }
+}
 .tabs {
   display: flex;
-  gap: 3px;
-  padding: 3px;
-  background: var(--wash);
-  border-radius: var(--control-radius);
+  gap: clamp(14px, 1.65vw, 34px);
+  padding: 0 var(--space, 20px);
+  border-bottom: 1px solid var(--border);
   scrollbar-width: thin;
   overflow: auto;
-  margin: 16px 0;
+  margin: 12px calc(-1 * var(--space, 20px)) 18px;
 }
 .tabs a {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 12px;
+  padding: 12px 1px;
   white-space: nowrap;
-  font-weight: 460;
+  font-weight: 440;
   font-size: 13px;
   color: var(--muted);
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border-bottom: 2px solid transparent;
+}
+.tabs a:hover,
+.tabs a:focus-visible {
+  color: var(--ink);
+  outline-offset: -2px;
 }
 .tabs a.selected {
-  border-color: var(--border);
-  box-shadow: var(--shadow);
-  background: var(--surface);
+  border-color: var(--ink);
   color: var(--ink);
+  font-weight: 510;
 }
 .badge.DELIVERED {
   color: var(--success);
@@ -54,10 +75,22 @@
   background: var(--blue-soft);
 }
 .run-list > a {
-  padding: 17px 20px;
+  padding: 16px 18px;
   overflow-wrap: anywhere;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
+}
+.run-list strong {
+  font-weight: 510;
+}
+@media (min-width: 760px) {
+  .run-list > a {
+    display: grid;
+    grid-template-columns: minmax(130px, 1.2fr) minmax(70px, 0.6fr) minmax(100px, 1fr) 1fr auto auto;
+  }
+  .run-list .badge {
+    justify-self: start;
+  }
 }
 .run-list > a:last-child {
   border-bottom: none;
@@ -105,6 +138,9 @@
   font-weight: 510;
 }
 @media (max-width: 650px) {
+  .run-controls {
+    gap: 6px;
+  }
   .run-controls .push {
     display: none;
   }

@@ -32,6 +32,12 @@ test('replay follows repeated handoffs and opens the recorded run without changi
     })
   )
   await page.goto('/')
+  const build = page.getByRole('button', { name: 'Build cumulative events, 0 previous, 5 latest' })
+  await build.focus()
+  await expect(page.locator('.plot output')).toHaveText('Through Build · 0 previous + 5 latest')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.plot output')).toBeHidden()
+  await page.locator('.rail').getByRole('link', { name: 'Agents' }).click()
   const map = page.getByRole('region', { name: 'Agent orchestration' })
   const click = (name: string) => map.getByRole('button', { name, exact: true }).click()
   await expect(map).toContainText('Recorded event 6')
@@ -58,7 +64,7 @@ test('replay follows repeated handoffs and opens the recorded run without changi
 test('empty workspace presents an example and supports reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/api/v1/runs', (route) => route.fulfill({ json: [] }))
-  await page.goto('/')
+  await page.goto('/agents')
   const map = page.getByRole('region', { name: 'Agent orchestration' })
   await expect(map).toContainText('Example workflow')
   await map
@@ -91,7 +97,7 @@ test('switch runs, inspect the event log and change playback settings', async ({
     })),
   }))
   await page.route('**/api/v1/runs', (route) => route.fulfill({ json: runs }))
-  await page.goto('/')
+  await page.goto('/agents')
   const map = page.getByRole('region', { name: 'Agent orchestration' })
   await map.getByLabel('Inspect run').selectOption('second')
   await expect(map).toContainText('second Architect')

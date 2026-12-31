@@ -14,15 +14,19 @@ Use the CSS properties in [style.css](../frontend/src/style.css) for shared comp
 | Primary actions and focus | `--primary`, with `--blue-deep` and `--blue-soft` for selected states |
 | Status | Pair `--success`, `--warning` or `--danger` text with the corresponding soft background and a written label |
 | Shape | `--radius` for cards, `--control-radius` for inputs, `--shadow` for subtle elevation |
-| Type | Inter Variable, 13px body, 16px section titles, 24px page titles. Use `--mono` for code and IDs |
+| Type | Self-hosted Instrument Sans, 13px body, 15–19px overview headings, 24px page titles. Use `--mono` for code and IDs |
 
-The shell uses a 56px header. The overview grid stacks at 1140px. Navigation becomes a drawer at 800px. At 600px the project table keeps the project, budget and status columns.
+The workspace fills the viewport, with a 54px header and a collapsible sidebar. Keep the overview flush against the navigation. Its activity column moves below the project table at 980px. Navigation becomes a drawer at 800px. At 660px the chart and run health stack, and the table hides the technology stack while keeping row actions.
 
 ## Reading the overview
 
-- The top strip summarizes unarchived projects, runs, pending approvals and spending in the selected workspace.
-- Choose a run in the agent map to inspect its handoffs. Replay and the timeline read recorded events without modifying the run. The example workflow appears if no runs exist.
-- The OpenUI bar chart counts recorded events or cost ledger entries per agent across the workspace. Calls include retries. Offline costs are simulated.
-- Use the project filters to find projects with runs or drafts. The updates panel prioritizes pending reviews and interrupted runs. With no outstanding actions it shows deliveries.
+- The top row counts unarchived projects, runs and pending approvals in the selected workspace. Percentages show the share of projects started, runs delivered and runs clear of approvals.
+- The event chart shows cumulative totals by phase. Blue represents previous runs and red represents the latest run. Build includes both Developer and QA events, including retries. Focus or hover over a column for its breakdown.
+- The project table shows up to five matching projects. Filter by run history, search by name, switch between recent and alphabetical order or open a row's actions.
+- The activity column prioritizes pending reviews and interrupted runs. When the queue is clear it shows recent deliveries or projects to start.
+
+## Inspecting agents
+
+Choose a run at `/agents` to inspect handoffs. Replay and the timeline read recorded events without modifying the run. The example workflow appears if no runs exist. The OpenUI bar chart counts recorded events or cost ledger entries per agent across the workspace. Calls include retries. Offline costs are simulated.
 
 Run `npm run e2e -- accessibility.spec.ts workspace.spec.ts agent-flow.spec.ts` from `frontend` against a running local workspace with example projects to check keyboard navigation, replay, search, responsive layout and automated accessibility rules.

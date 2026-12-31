@@ -21,7 +21,7 @@
 .rv .rv-muted { color: var(--muted); }
 .rv .rv-accent { color: var(--rv-accent); }
 .rv .rv-end { margin-left: auto; }
-.rv .rv-pad { padding: 18px 20px; }
+.rv .rv-pad { padding: 16px 18px; }
 .rv :is(.rv-stack, .rv-layout), .rv-stack { display: grid; align-content: start; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .rv .rv-layout { grid-template-columns: minmax(0, 1fr) minmax(278px, 30%); align-items: start; }
 .rv :is(.rv-line, .rv-row, .rv-actions, .rv-lead, .rv-picker, .rv-copy, .rv-error, .rv-badge) {
@@ -34,7 +34,7 @@
 .rv :is(.rv-lead, .rv-error) { align-items: flex-start; }
 .rv .rv-panel { overflow: hidden; padding: 0; min-width: 0; }
 .rv-panel > :where(:not(:first-child)) { border-top: 1px solid var(--border); }
-.rv .rv-line, .rv-panel summary { padding: 16px 20px; }
+.rv .rv-line, .rv-panel summary { padding: 13px 18px; }
 .rv-panel summary { font-weight: 530; }
 .rv-panel .rv-stack { gap: 12px; }
 .rv-panel .rv-stack .btn { justify-content: center; }
@@ -66,9 +66,9 @@
 .rv .rv-lead > .rv-badge { align-self: flex-start; }
 .rv .rv-prose { white-space: pre-wrap; max-height: 380px; overflow: auto; }
 .rv blockquote { border-left: 3px solid var(--primary); padding: 10px 14px; background: var(--rv-soft); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
-.rv .rv-story { padding: 20px; }
+.rv .rv-story { padding: 16px 18px; }
 .rv-story p { margin-top: 8px; }
-.rv-story ul { display: grid; gap: 7px; padding: 0; margin-top: 12px; }
+.rv-story ul { display: grid; gap: 6px; padding: 0; margin-top: 10px; }
 .rv-story li { display: flex; align-items: flex-start; gap: 9px; }
 .rv-story li > svg { color: var(--primary); margin-top: 4px; }
 .rv-story :is(ins, del) { display: block; margin-top: 8px; padding: 10px; white-space: pre-wrap; border-radius: 5px; }

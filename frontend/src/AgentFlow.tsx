@@ -1,6 +1,5 @@
 import { Switcher } from './Controls'
-import AgentCore from './AgentCore'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -31,21 +30,18 @@ const roles = [
   {
     name: 'Product',
     Icon: ClipboardList,
-    color: '#65ceff',
     task: 'Requirements',
     description: 'Turns the project brief into user stories and acceptance criteria for your approval.',
   },
   {
     name: 'Architect',
     Icon: Network,
-    color: '#b397ff',
     task: 'System design',
     description: 'Plans the data model, APIs and implementation tasks for your review.',
   },
   {
     name: 'QA',
     Icon: FlaskConical,
-    color: '#59e4b7',
     task: 'Testing',
     description:
       'Prepares acceptance tests before implementation and checks the results after the build.',
@@ -53,21 +49,18 @@ const roles = [
   {
     name: 'Developer',
     Icon: CodeXml,
-    color: '#7fabff',
     task: 'Implementation',
     description: 'Builds the application from the approved design and runs the protected tests.',
   },
   {
     name: 'Reviewer',
     Icon: ShieldCheck,
-    color: '#ffbc68',
     task: 'Code review',
     description: 'Checks the test evidence and dependency policies before release.',
   },
   {
     name: 'DevOps',
     Icon: Rocket,
-    color: '#ed91fc',
     task: 'Deployment',
     description: 'Verifies the build identity and staging health before handing over the release.',
   },
@@ -142,11 +135,7 @@ export default function AgentFlow({
   const elapsed =
     duration >= 60 ? Math.floor(duration / 60) + 'm ' + (duration % 60) + 's' : duration + 's'
   return (
-    <section
-      className={'af' + (paused ? ' still' : '')}
-      aria-label="Agent orchestration"
-      style={{ '--tone': role.color } as CSSProperties}
-    >
+    <section className={'af' + (paused ? ' still' : '')} aria-label="Agent orchestration">
       <div className="af-board">
         <header>
           <Workflow />
@@ -191,8 +180,8 @@ export default function AgentFlow({
               const item = roles.find((r) => r.name === s.agent)!
               return (
                 <button key={i} aria-pressed={i === index} onClick={() => seek(i)}>
-                  <b>{String(i + 1).padStart(2, '0')}</b>
-                  <item.Icon color={item.color} />
+                  <b>{i + 1}</b>
+                  <item.Icon />
                   <strong>{s.agent}</strong>
                   <span>{s.events.at(-1)?.message ?? item.task}</span>
                   <ChevronRight />
@@ -220,9 +209,29 @@ export default function AgentFlow({
                   )
                 })}
               </svg>
-              <AgentCore paused={paused} />
+              <div className="af-hub">
+                <svg aria-hidden="true" viewBox="0 0 100 100">
+                  {steps.map((_, i) => (
+                    <circle
+                      key={i}
+                      cx="50"
+                      cy="50"
+                      r="46"
+                      pathLength={steps.length}
+                      strokeDasharray={steps.length === 1 ? undefined : `0.96 ${steps.length - 0.96}`}
+                      transform={`rotate(${-90 + (360 * i) / steps.length} 50 50)`}
+                      className={i <= index ? 'reached' : ''}
+                    />
+                  ))}
+                </svg>
+                <small>Handoff</small>
+                <strong>
+                  {index + 1}
+                  <span> / {steps.length}</span>
+                </strong>
+              </div>
             </div>
-            {roles.map(({ name, task, Icon, color }, i) => {
+            {roles.map(({ name, task, Icon }) => {
               const pos = steps.findLastIndex((s) => s.agent === name)
               const selected = role.name === name
               const seen = steps.slice(0, index + 1).some((s) => s.agent === name)
@@ -230,10 +239,10 @@ export default function AgentFlow({
                 <button
                   type="button"
                   key={name}
-                  style={{ '--agent': color } as CSSProperties}
                   className="af-node"
                   aria-pressed={selected}
                   disabled={pos < 0}
+                  title={pos < 0 ? 'No events for this agent yet' : 'Inspect ' + name}
                   onClick={() => seek(pos)}
                 >
                   <span>
@@ -245,9 +254,7 @@ export default function AgentFlow({
                   </div>
                   {seen && run && (!selected || (index === last && run.status === 'DELIVERED')) ? (
                     <Check className="af-check" />
-                  ) : (
-                    <b>{'0' + (i + 1)}</b>
-                  )}
+                  ) : null}
                 </button>
               )
             })}
@@ -286,9 +293,11 @@ export default function AgentFlow({
           <button aria-label="Next handoff" disabled={index === last} onClick={() => seek(index + 1)}>
             <ChevronRight />
           </button>
-          <span>
-            {index + 1} / {steps.length}
-          </span>
+          {timeline && (
+            <span>
+              {index + 1} / {steps.length}
+            </span>
+          )}
           <button
             className="af-speed"
             aria-label={'Playback speed ' + speed + 'x'}
