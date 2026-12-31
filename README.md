@@ -19,7 +19,7 @@ Open the dashboard at **http://127.0.0.1:5173** on the development machine. The 
 
 ## Try a build
 
-1. Choose **New project**, enter a name and select an example brief or write one. Set a spending limit across all project runs.
+1. Choose the **+** button (New project) in the header, enter a name and select an example brief or write one. Set a spending limit across all project runs.
 2. Select **Start run**. Review the Product agent's numbered stories and criteria. Answer questions, edit a story or request a revision. Approve the exact requirements version.
 3. Check the Architect's API, proposed schema and dependency graph. Approve the design to unlock QA.
 4. QA locks the acceptance manifest. The Developer assembles protected starter files into a separate Git repository. The runner tests a clean archive inside a disposable gVisor container with networking disabled. The Reviewer checks the reports and signed image identity. DevOps starts staging by digest and updates the healthy pointer only after a smoke test.
@@ -55,3 +55,5 @@ Set `CHROME` to an installed Chromium executable or install Playwright's browser
 - [API guide](docs/api.md) and [OpenAPI contract](api/openapi.yaml)
 - [Benchmark harness](evaluation/README.md) and [validation and scope](docs/validation.md)
 - [Database backups, artifact recovery and restore drill](docs/operations.md)
+
+See the [workspace design guide](docs/design.md) for navigation, chart definitions and shared UI tokens.

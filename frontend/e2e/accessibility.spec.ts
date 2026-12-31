@@ -27,5 +27,8 @@ for (const width of [390, 1366]) {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(create).toBeFocused()
+    await page.goto('/projects')
+    await page.getByRole('searchbox').waitFor()
+    await check()
   })
 }

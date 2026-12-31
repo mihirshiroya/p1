@@ -99,6 +99,9 @@ export default function App() {
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        if (document.querySelector('dialog[open]')) return
+        setDrawer(false)
+        setMenu(false)
         setTerm('')
         setModal('search')
       }
@@ -180,7 +183,6 @@ export default function App() {
         </nav>
         <div className="sidelabel">Manage</div>
         <nav>
-          {' '}
           <NavLink to="/settings">
             <Settings2 />
             Settings
@@ -234,7 +236,6 @@ export default function App() {
             <Menu />
           </button>
           <Link className="current" to={p ? '/projects' : location.pathname}>
-            {' '}
             {title}
           </Link>
           {p && (
@@ -352,6 +353,7 @@ export default function App() {
           <input
             className="lookup"
             autoFocus
+            ref={(input) => input?.setAttribute('autofocus', '')}
             type="search"
             placeholder="Project name or brief"
             aria-label="Find project"

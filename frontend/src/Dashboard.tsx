@@ -49,7 +49,7 @@ function ActivityChart({ runs, projects }: { runs: Run[]; projects: Project[] })
   return (
     <section className="graph">
       <div className="row between">
-        <h2>{runs.length ? 'Agent activity' : 'Cumulative budget'}</h2>
+        <h2>{runs.length ? 'Agent events' : 'Cumulative budget'}</h2>
         <div className="legend">
           <i />
           {runs.length ? 'Latest run' : 'Mine'}
@@ -110,7 +110,7 @@ function ActivityChart({ runs, projects }: { runs: Run[]; projects: Project[] })
                 />
                 <text x={x} y={top - 6}>
                   {runs.length ? '' : '$'}
-                  {total}
+                  {runs.length ? total : Number(total.toFixed(2))}
                 </text>
                 <text x={x} y="163" fill="#575757">
                   {label}
@@ -289,8 +289,8 @@ export default function Dashboard({
               <span>Status</span>
               <span>Open</span>
             </div>
-            {visible.slice(0, 5).map((p, i) => {
-              const Icon = icons[i],
+            {visible.slice(0, 5).map((p) => {
+              const Icon = icons[p.name.charCodeAt(0) % icons.length],
                 r = latest(p)
               return (
                 <Link key={p.id} to={'/projects/' + p.id}>
@@ -364,7 +364,7 @@ export default function Dashboard({
                   {p.name}
                 </div>
                 <div>
-                  {p.brief}
+                  <p>{p.brief}</p>
                   <span>
                     Review brief
                     <ArrowUpRight />

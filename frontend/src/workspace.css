@@ -586,7 +586,7 @@
     font-size: 11px;
   }
 }
-@media (max-width: 1040px) {
+@media (max-width: 960px) {
   .dashboard {
     grid-template-columns: 100%;
   }
@@ -690,11 +690,82 @@
     flex-wrap: wrap;
   }
 }
-@media (max-height: 790px) {
+@media (max-height: 685px) {
   .launch {
     padding-top: 25px;
   }
   .sample {
     display: none;
+  }
+}
+@media (min-width: 961px) and (max-width: 1110px) {
+  .shell {
+    --side: 174px;
+    --space: 12px;
+  }
+  .dashboard {
+    grid-template-columns: minmax(0, 7fr) minmax(238px, 3fr);
+  }
+  .dashboard h2 {
+    font-size: 14px;
+  }
+  .dashboard strong {
+    font-size: 23px;
+  }
+  .rail {
+    padding-inline: 10px;
+  }
+  .identity {
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+  .rail nav > a,
+  .rail nav > button {
+    font-size: 12px;
+  }
+  .segments button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .legend {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .health a {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .sample > span {
+    font-size: 10px;
+    padding: 6px 3px;
+  }
+  .start {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .directory-list > :is(div, a) {
+    font-size: 11px;
+    padding: 9px;
+  }
+}
+@media (min-height: 686px) and (max-height: 830px) {
+  .rail nav > a,
+  .rail nav > button {
+    height: 28px;
+  }
+  .sample > span {
+    padding-block: 4px;
+  }
+  .launch {
+    padding-top: 22px;
+  }
+  .start {
+    padding-block: 9px;
+  }
+  .start button {
+    margin-top: 8px;
+  }
+  .rail {
+    padding-bottom: 10px;
   }
 }

@@ -18,7 +18,7 @@ test('create, pause, resume, approve both revisions and inspect delivery', async
     await page.getByRole('button', { name: 'New project' }).first().click()
     await page.getByLabel('Project name').fill('Sprint board')
     await page.getByLabel('Project brief').fill('A Kanban task board with editors and viewers.')
-    await page.getByRole('button', { name: 'Create project' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click()
   }
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const tab = (name: string) => page.locator('.tabs').getByText(name, { exact: true })
